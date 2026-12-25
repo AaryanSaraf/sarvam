@@ -1,0 +1,24 @@
+[project]
+name = "kisne-khaya"
+version = "0.1.0"
+description = "Say what you ate. Everyone pays exactly their share."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.168.4",
+    "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.37",
+    "sarvamai>=0.1.52",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
