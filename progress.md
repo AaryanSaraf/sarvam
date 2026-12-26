@@ -5,7 +5,7 @@
 
 ## Current State
 
-- **Active feature:** feat-003, the new look for splitting a bill, plus who paid. The server and the website have all of it. The Android app in `app/` is what's left, now that the user has decided PaiSay is an Android app.
+- **Active feature:** feat-003, the new look for splitting a bill, plus who paid. The server and the website have all of it. The Android app in `app/` is what's left, now that the user has decided PaiSay is an Android app. Its dev APK builds on the Mac and runs on the user's phone, with one test screen for fonts and live voice. The fonts pass. Voice waits for the user to talk to it, then the real screens replace the test screen.
 - **The plan changed on 2026-12-27.** PaiSay is now a bill splitter you talk to, on the lines of Splitfast. `PLAN.md` is rewritten around the [design canvas](https://claude.ai/artifact/PzJpkveQYV14rMbXNxjw7b), which the user chose. Tracking your own spending is parked.
 - **Waiting for the user:** trying it (feat-014 and feat-003), and Railway.
 - **Works now, on the website:** it opens on scanning a bill, and goes through the bill to everyone's share, all by voice or all by hand. Also guest ledgers, a health check, and the container. The old Home, sidebar and sample numbers are gone.
@@ -70,15 +70,24 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 The order and dates are in `PLAN.md`, under "Order of work".
 
 1. feat-003 in the Android app. The website's screens are the working reference: same server calls, and the turns of the conversation are in `web/src/split/useTalk.ts`. Also fix whatever the user finds when they try it.
-2. feat-009: the live server and release APK, as soon as Railway is ready. No spending limits for now.
-3. feat-015: faces land as you talk.
-4. feat-016, then feat-004, 011, 007 and 008.
+2. feat-009: the Rs 300 a day limit, then the release APK. The live server is up. The APK isn't shared until the limit is on.
+3. A few friends try it on Dec 28. Fix what they find before going on, and add every sentence it got wrong to `sentences.py`.
+4. feat-015: faces land as you talk.
+5. feat-016, then feat-004, 011, 007 and 008.
 
 The container on port 8000 needs `docker compose up --build` to show the new website. Its screens don't work with the old server.
 
+## Live server
+
+- https://app-production-ef0a3d6b.up.railway.app, running `ef82973` since 2026-12-27. Set `EXPO_PUBLIC_SERVER` to it for the release APK.
+- Railway project `paisay`, on the trial: $5 or 30 days, no card. `app` and `Postgres` are both in Singapore. `SARVAM_API_KEY` is set there, and `/api/health` is checked on every deploy.
+- Tried on the address with `tests/live/bills/dinner.jpg` and a computer voice: scan in 6s, live words, the right split, and the spoken reply. Not tried: a real phone, a real voice.
+- **There is no spending limit yet.** It goes on before the APK is shared. If the credit is being misused, `railway domain delete app-production-ef0a3d6b.up.railway.app --service app` turns the address off. Ask the user first.
+- To deploy, run `railway up --service app` from a clean copy of a commit, because it uploads the folder as it is. Railway ignored a `railway.json`, so settings go through `railway environment edit`, as JSON on stdin.
+
 ## Blockers
 
-- **Live server:** needs the user to add `SARVAM_API_KEY` on Railway. The project `paisay` was set up on 2026-12-27, on the trial ($5 or 30 days, no card). It has `app` and `Postgres`, both in Singapore, and a health check on `/api/health`. `app` runs a test deploy of `614cf31`, healthy, with no public address. Sarvam's server answers from there, but no real call has been made. To deploy, use `railway up --service app`, which uploads the folder as it is, uncommitted work included. Railway ignored a `railway.json`, so settings go through `railway environment edit`, as JSON on stdin.
+- **Release APK:** still to be built, against the live server above.
 - **Realistic tests:** voice notes from real people. Bill photos are covered.
 
 ## Decisions
@@ -88,7 +97,7 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 - **One phone, light theme, phone layout** in this version. `PLAN.md` lists what's parked.
 - **FastAPI and React, not one language.** Sarvam's Python SDK covers all five products we use.
 - **Postgres on port 5433,** so it doesn't clash with one already on 5432.
-- **No spending limits on the live server for now.** The user's choice, 2026-12-27. Until there are some, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
+- **One spending limit: Rs 300 a day in total, on before the APK is shared.** The user's choice on 2026-12-27, replacing "none for now" from earlier that day. No limit on scans or spoken sentences for each person. Until it's on, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
 - **Who paid is one person,** asked together with "was there a discount?" and at most once more.
 - **The app is called PaiSay.** The user picked it on 2026-12-25, replacing Bolkhata. It hasn't been checked for availability. The local database, its login and the test database were renamed to match, in place, with the data kept.
 

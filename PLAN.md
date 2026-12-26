@@ -171,13 +171,16 @@ The hackathon page says updates close at 12 AM IST on Dec 30, so the deadline is
 | | Step | Done when | By |
 | --- | --- | --- | --- |
 | 1 | **New look** for splitting a bill, in the Android app (feat-003) | The test screen passes on a real phone. Then a real bill goes from photo to shares on screens that match the canvas, and it knows who paid | Dec 27 |
-| 2 | **Live server and release APK** (feat-009) | Someone else installs the APK from its link and splits a bill by voice, with no Mac involved | Dec 27 |
-| 3 | **Faces land as you talk** (feat-015) | Previews show at each pause, and `./init.sh live` scores about what it does now, 66 of 68 | Dec 28 |
+| 2 | **Live server and release APK** (feat-009) | The server stops calling Sarvam after ₹300 in a day, across everyone. Then someone else installs the APK from its link and splits a bill by voice, with no Mac involved | Dec 27 |
+| | **Friends try it,** then fix what they find | A few friends have each split a bill on their own phones. Every sentence it got wrong is in `sentences.py`, and is right or listed as a known miss | Dec 28 |
+| 3 | **Faces land as you talk** (feat-015) | Previews show at each pause, and `./init.sh live` scores about what it does now, 77 of 79 | Dec 28 |
 | 4 | **Save, friends, Home** (feat-016) | A saved bill changes Home's number to the exact paisa, and undo puts it back | Dec 28 |
 | 5 | **Say it** (feat-004) | At least 27 of 30 spoken expenses, in seven languages, come out right | Dec 28 |
 | 6 | **Groups and settling up** (feat-011) | A trip settles in few payments, and a payment link opens a UPI app | Dec 29 |
 | 7 | **Ask it** (feat-007) | A spoken question gets the right number, spoken back | Dec 29 |
 | 8 | **Finish** (feat-008) | Sample bill, README, demo video, submitted | Dec 29 |
+
+**The spending limit is ₹300 a day in total,** about 100 bills, and nothing else. You decided on 2026-12-27 not to limit scans or spoken sentences for each person. So one person can use up the day for everyone. When it's used up, the app says so and the bill can still be split by hand.
 
 After step 2 there's something worth submitting, and every step after it leaves the app in that state. Step 2 comes early because judges can't use the APK without a live server.
 
@@ -204,9 +207,8 @@ Not in this version, unless the user brings one back.
 
 ## Needed from you
 
-- **Your Sarvam key on Railway,** as `SARVAM_API_KEY` in the `app` service's Variables. The account and project are ready.
-- **Limits for the live server, later.** You decided on 2026-12-27 to go without for now. Until there are some, anyone with the APK can spend your Sarvam credit, about ₹3 a bill.
+- **Someone to try the live server** on a phone: https://app-production-ef0a3d6b.up.railway.app. The key and the account are done.
 - **Your Android phone,** plugged in with USB debugging on, while the app is being built.
-- **A few friends** for ten minutes, after step 2. A real person's voice, a noisy room and a real phone are all still untested.
+- **A few friends** for ten minutes each on Dec 28, as soon as the APK can be shared. A real person's voice, a noisy room and a real phone are all still untested.
 - **Someone who speaks Tamil** to read the lines on the canvas.
 - **The demo video:** you talking to it, on a real bill.

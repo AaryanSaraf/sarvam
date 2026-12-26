@@ -26,17 +26,17 @@
         "feat-001"
       ],
       "status": "in-progress",
-      "evidence": "The website (web/) has all of it, which leaves the Android app to do. 2026-12-27: built, replacing the dark look with a sidebar. ./init.sh live passes, with 77 of 79 sentences right, 11 of them new ones about who paid. In headless Chrome at 390x844, with recorded speech as the microphone and a bill photo as the camera: photo to shares by voice, one tap on the mic, the mic opened again by itself twice, it asked who paid, 20% off, and the shares add up to the total. The canvas's own example gives the canvas's amounts. By hand with the microphone blocked: works. Three real receipts (9, 6 and 5 lines) went straight to the bill in about 8s each. Looked at 320, 360 and 390 wide, on its side, and 1440x800. Checked against ui-ux-pro-max and with axe on 13 screens and sheets: nothing left at 320, 390 or 150% text. At 200% text it works, but the bill has little room. Not checked: a real person's voice, a noisy room, a real phone and its camera, a real screen reader."
+      "evidence": "Android app (app/), 2026-12-27: the dev APK builds on the Mac and runs on a LAVA LXX504 with Android 14. Its test screen draws all ten scripts, regular and bold, mixed in a sentence, and wide amounts. A saved change shows on the phone in under 3s. The app's sound code, run on the Mac with a computer voice, was understood word for word by the server. Its 7 tests and type check pass. Not checked: talking to it on the phone. The real screens aren't started. The website (web/) has all of it, which leaves the Android app to do. 2026-12-27: built, replacing the dark look with a sidebar. ./init.sh live passes, with 77 of 79 sentences right, 11 of them new ones about who paid. In headless Chrome at 390x844, with recorded speech as the microphone and a bill photo as the camera: photo to shares by voice, one tap on the mic, the mic opened again by itself twice, it asked who paid, 20% off, and the shares add up to the total. The canvas's own example gives the canvas's amounts. By hand with the microphone blocked: works. Three real receipts (9, 6 and 5 lines) went straight to the bill in about 8s each. Looked at 320, 360 and 390 wide, on its side, and 1440x800. Checked against ui-ux-pro-max and with axe on 13 screens and sheets: nothing left at 320, 390 or 150% text. At 200% text it works, but the bill has little room. Not checked: a real person's voice, a noisy room, a real phone and its camera, a real screen reader."
     },
     {
       "id": "feat-009",
       "name": "Live server and release APK",
-      "description": "The container running on a public HTTPS address with its own Postgres, and a release APK that uses it. Someone else installs the APK from its link and splits a bill by voice, with no Mac involved. No spending limits for now, the user's choice on 2026-12-27. PLAN.md step 2.",
+      "description": "The container running on a public HTTPS address with its own Postgres, and a release APK that uses it. Someone else installs the APK from its link and splits a bill by voice, with no Mac involved. Sarvam spending stops at Rs 300 a day across everyone, and that limit is on before the APK is shared. No limit on scans or spoken sentences for each person. PLAN.md step 2.",
       "dependencies": [
         "feat-003"
       ],
       "status": "blocked",
-      "evidence": "Not started, apart from hosting. 2026-12-27: the Railway project is up, and a test deploy of 614cf31 passes its health check, database included, with no public address. Waiting for feat-003 and for the user to add SARVAM_API_KEY on Railway."
+      "evidence": "The server is live, the release APK is not built. 2026-12-27: ef82973 runs at https://app-production-ef0a3d6b.up.railway.app with its own Postgres. On that address, with the tests' dinner.jpg and a computer voice: the bill was read in 6s and adds up, words showed while talking, the split was right, the shares add up to the paisa, and the reply was spoken. Another visitor gets a 404 for the same split. Not checked: a real phone, a real voice. No spending limits."
     },
     {
       "id": "feat-015",
