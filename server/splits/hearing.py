@@ -83,6 +83,11 @@ class Reply:
                 self.missed = True
         return kept
 
+    def dicts(self, key: str) -> list[dict]:
+        """The parts just as they came, to change before they're read."""
+        found = self.reply.get(key) or []
+        return [part for part in (found if isinstance(found, list) else [found]) if isinstance(part, dict)]
+
     def names(self, key: str) -> list[str]:
         found = self.reply.get(key) or []
         found = found if isinstance(found, list) else [found]

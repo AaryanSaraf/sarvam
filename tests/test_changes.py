@@ -73,7 +73,6 @@ def test_sharing_one_plate(entries, want):
         ([{"people": ["Rahul", "Me"], "share": "1/2", "each": True}], [2, 2]),
         # Half a naan is just that
         ([{"people": ["Rahul"], "units": "1/2"}], [HALF]),
-        ([{"people": ["Rahul"], "pieces": "2", "share": "1/2"}], [2]),
     ],
 )
 def test_sharing_four_of_something(entries, want):
@@ -156,6 +155,30 @@ def test_pieces_that_do_not_say_how_many_there_were_ask(before, entries, questio
 def test_two_pieces_are_not_the_whole_plate():
     changes = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
     assert had(changes, "i1") == {} and not changes.problems
+
+
+def test_a_few_pieces_of_several_plates_are_not_whole_plates():
+    """Two plates of momos: "I had 2 pieces", then "Rahul had 6"."""
+    draft = table()
+    draft.items[0].quantity = 2
+    changes = who(draft, had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
+    assert had(changes, "i1") == {} and changes.draft.items[0].pieces == {"me": 2}
+    changes.add_who(Reply({"had": [{"item": "i1", "people": ["Rahul"], "units": "6"}]}))
+    assert had(changes, "i1") == {"Me": HALF, "Rahul": Fraction(3, 2)}
+
+
+@pytest.mark.parametrize("before", [{"p2": Fraction(1)}, {"p2": HALF, "p3": HALF}])
+def test_having_one_too_joins_whoever_had_it(before):
+    """One coke: "Rahul had one", then "I had one too"."""
+    changes = who(table(i1=before), had=[{"item": "i1", "people": ["Me"], "units": "1"}])
+    each = Fraction(1, len(before) + 1)
+    assert had(changes, "i1") == {"Rahul": each, "Me": each} | ({"Priya": each} if "p3" in before else {})
+
+
+def test_nobody_had_it_takes_off_the_pieces_too():
+    changes = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
+    changes.add_who(Reply({"not_had": [{"item": "i1"}]}))
+    assert changes.draft.items[0].pieces == {}
 
 
 def test_a_new_share_of_a_shared_plate_is_exact_and_the_others_split_the_rest():
@@ -415,12 +438,20 @@ def test_an_item_in_question_is_not_part_of_the_rest():
     assert had(changes, "i2") == {"Me": 4}
 
 
-def test_the_rest_adds_to_what_was_counted_in_pieces():
-    """ "I had two pieces of the naan", "the rest was mine too", then "Rahul had one"."""
-    changes = who(table(), had=[{"item": "i2", "people": ["Me"], "pieces": "2"}])
+def test_the_rest_was_someone_elses_leaves_the_pieces_that_were_counted():
+    """ "I had 2 pieces", then "everything else was Rahul's"."""
+    changes = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
+    changes.sweep(["p2"])
+    assert had(changes, "i1") == {} and changes.draft.items[0].pieces == {"me": 2}
+    assert had(changes, "i2") == {"Rahul": 4}
+    assert changes.problems == ["How many pieces of the Paneer did Rahul have?"]
+
+
+def test_the_rest_of_the_pieces_can_be_theirs_too():
+    """ "I had 2 pieces", "the rest was mine too"."""
+    changes = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
     changes.sweep(["me"])
-    changes.add_who(Reply({"had": [{"item": "i2", "people": ["Rahul"], "units": "1"}]}))
-    assert had(changes, "i2") == {"Me": 4, "Rahul": 1}
+    assert had(changes, "i1") == {"Me": 1} and changes.problems == []
 
 
 def test_the_rest_was_mine_only_changes_items_that_were_named():

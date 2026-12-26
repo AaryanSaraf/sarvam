@@ -45,6 +45,7 @@ _TOPICS = {
     "usne, unhone, that, same or wahi, instead of naming it?",
     "who_is_meant": "Would someone who only hears speaker_said, and knows the people and the bill, be left "
     "wondering who or which dish a word like he, she, they, usne, unhone, that or wahi means?",
+    "pieces": "Does speaker_said use a word for a piece or a slice, like piece, slice, pees or tukda?",
     "undo": "Does the speaker want the last change taken back, like 'undo that' or 'pehle jaisa kar do', "
     "without saying what it should be instead?",
     "waiter_would_ask": "Would a careful waiter have to ask the speaker which dish or drink they mean?",
@@ -77,6 +78,8 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
     # those two had one each" points back too, but only within the sentence.
     if (topic["refers_back"] + topic["who_is_meant"]) / 2 < 0.57:
         turn = replace(turn, earlier="")
+    # It scores 0.88 or more with such a word, and 0.31 or less without
+    turn = replace(turn, in_pieces=topic["pieces"] >= 0.6)
     if topic["bill"] >= UNLIKELY:
         changes.add_bill(_extract(BILL, draft, turn))
         confirm(changes.draft, draft, turn)
@@ -107,11 +110,11 @@ def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn
     if unclear:
         fits = [_FITS.format(word, _list(base, items)) for word, items in could_be.items()]
         hints += [_MAYBE_UNCLEAR, *fits, ask_in, *_said_in_full(base, turn.said)]
-    who = _extract(WHO, base, turn, " ".join(hints))
+    who = _hear_who(base, turn, " ".join(hints))
     question = who.text("question")
     if unclear and question:
         # It tends to ask and guess at once, so have it drop the guess
-        who = _extract(WHO, base, turn, _ASKING.format(question))
+        who = _hear_who(base, turn, _ASKING.format(question))
 
     if topic["names"] < UNLIKELY:
         who.reply.pop("rename", None)
@@ -141,8 +144,8 @@ def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn
         before.leave(name)
     question = _check(changes, before.draft, turn, who, question, whole, rest)
     if not question and topic["one_word_two_items"] >= VERY_LIKELY:
-        was = _had(base)
-        same = {item_id for item_id, had in _had(changes.draft).items() if had == was.get(item_id)}
+        was = _splits(base)
+        same = {item_id for item_id, had in _splits(changes.draft).items() if had == was.get(item_id)}
         for items in could_be.values():
             if items <= same:
                 changes.ask(f"Which one do you mean: {_list(base, items)}?")
@@ -196,6 +199,56 @@ def _extract(job: Job, draft: Draft, turn: Turn, hint: str = "") -> Reply:
     # An entry is about 40 tokens, so this leaves room for more than one on every line
     limit = 800 + 60 * len(draft.items)
     return Reply(ask_json(conversation(job, draft, turn, hint), max_tokens=limit))
+
+
+def _hear_who(draft: Draft, turn: Turn, hint: str) -> Reply:
+    """Who had what, with every number under what it counts.
+
+    105B tends to leave out the word "piece". Two pieces of naan are two of the naan on the bill, but
+    two pieces of momos aren't two plates.
+    """
+    reply = _extract(WHO, draft, turn, hint)
+    items = {item.id: item for item in draft.items}
+    numbered = []
+    for had in reply.dicts("had"):
+        flagged = had.get("pieces") is True  # with the number under units
+        if isinstance(had.get("pieces"), bool):
+            del had["pieces"]
+        units = str(had.get("units"))
+        if (flagged or turn.in_pieces) and units.isdecimal() and not had.get("pieces"):
+            had["pieces"] = had.pop("units")
+        item = items.get(had.get("item"))
+        # On a single plate, only a one could be all of it
+        if had.get("pieces") and item and not item.pieces and (item.quantity > 1 or units == "1"):
+            numbered.append(had)
+    singles = _come_singly({had["item"]: items[had["item"]].name for had in numbered}) if numbered else ()
+    for had in numbered:
+        if had["item"] in singles:
+            had["units"] = had.pop("pieces")
+            had.pop("share", None)
+    return reply
+
+
+def _come_singly(names: dict[str, str]) -> set[str]:
+    """Which of these dishes aren't a plate of several pieces, or cut into slices.
+
+    Plates scored 0.29 or more on the first question or 0.89 on the second. Naan, roti, coke and the
+    like stay below that, apart from a brownie, and then we only ask one question too many.
+    """
+    chance, _ = decide(
+        {"bill": [*names.values()]},
+        {f"{item_id} plate": _IS_A_PLATE.format(name) for item_id, name in names.items()}
+        | {f"{item_id} slices": _IS_SLICED.format(name) for item_id, name in names.items()},
+    )
+    return {
+        item_id
+        for item_id in names
+        if chance[f"{item_id} plate"] < 0.3 and chance[f"{item_id} slices"] < 0.85
+    }
+
+
+_IS_A_PLATE = "Is one {} on a restaurant bill a plate that comes with several pieces?"
+_IS_SLICED = "Is one {} normally cut into slices that several people can share?"
 
 
 # --- Checking who had what
@@ -284,24 +337,25 @@ def _check(
     `who` is what 105B wrote. `whole` is for "split it all equally", which is about every dish without
     mentioning any, and `rest` for "the rest was mine".
     """
-    was = _had(before)
-    changed = {item_id for item_id, had in _had(changes.draft).items() if had != was[item_id]}
+    was = _splits(before)
+    changed = {item_id for item_id, had in _splits(changes.draft).items() if had != was[item_id]}
     other = _swap_each(changes, before, who, changed - changes.swept, rest)
     doubts = _judge(changes, before, turn, whole, other=other)
     _put_back(changes.draft, before, doubts.not_mentioned)
     changes.forget(doubts.not_mentioned)
-    if other and doubts.each_or_between:
+    if doubts.each_or_between:
         changes.ask_each(who, other, doubts.each_or_between)
     uneven = doubts.miscounted
-    heard, first = _had(changes.draft), changes.draft.model_copy(deep=True)
+    heard, first = _splits(changes.draft), changes.draft.model_copy(deep=True)
     rejected = [(item_id, heard[item_id]) for item_id in doubts.miscounted]
     # Shares that look wrong are most often even ones, between everyone Prism thinks had some
-    tried = {}
+    # But not when we're already asking how many they had
+    tried, uncertain = {}, doubts.items - changes.in_question()
     for item in changes.draft.items:
-        if item.id in doubts.items and heard[item.id] != was[item.id] and doubts.had_some[item.id]:
+        if item.id in uncertain and heard[item.id] != was[item.id] and doubts.had_some[item.id]:
             item.had, item.pieces = _evenly(item, doubts.had_some[item.id]), {}
-            if (item.had, item.pieces) != heard[item.id]:
-                tried[item.id] = (item.had, item.pieces)
+            if item.split != heard[item.id]:
+                tried[item.id] = item.split
     if tried:
         evenly = _judge(changes, before, turn, whole, only={*tried})
         rejected += [(item_id, tried[item_id]) for item_id in evenly.miscounted]
@@ -321,7 +375,7 @@ def _check(
             f" They didn't share these equally: {_list(before, uneven)}. "
             "Write a had entry for each number they said, with the people it was said about."
         )
-    again = _extract(WHO, changes.draft, turn, hint)
+    again = _hear_who(changes.draft, turn, hint)
     changes.add_who(again, only=doubts.items)
 
     other = _swap_each(changes, before, again, doubts.items, rest=False)
@@ -332,9 +386,9 @@ def _check(
         for item in changes.draft.items
         if item.id in doubts.miscounted
         or (item.id in doubts.items and item.had != heard[item.id][0])
-        or (item.id, (item.had, item.pieces)) in rejected
+        or (item.id, item.split) in rejected
     }
-    if other and (unclear := doubts.each_or_between - still):
+    if unclear := doubts.each_or_between - still:
         changes.ask_each(again, other, unclear)
     _put_back(changes.draft, before, still)
     for item in changes.draft.items:
@@ -395,9 +449,9 @@ def _judge(
         if (same or only is None) and not _words(item.name) & _words(turn.said):
             questions[f"{item.id} named"] = _IS_NAMED.format(item.name)
         # One that was in doubt is asked about again even when it's back to how it was
-        if only is not None or (item.had, item.pieces) != (was[item.id].had, was[item.id].pieces):
+        if only is not None or item.split != was[item.id].split:
             questions |= _about_shares(draft, item, was[item.id])
-            if swapped.get(item.id, item) != item:
+            if item.id in swapped and splits_differ(item, swapped[item.id]):
                 about = _about_shares(draft, swapped[item.id], was[item.id])
                 questions |= {key.replace("count", "swapped"): about[key] for key in about if "count" in key}
     chance, _ = decide(state, questions)
@@ -436,6 +490,17 @@ def _about_shares(draft: Draft, item: Item, old: Item) -> dict[str, str]:
         evenly = item.model_copy(update={"had": _evenly(item, [*item.had]), "pieces": {}})
         if evenly != item:
             questions[f"{item.id} even"] = question.format(_counts(draft, evenly))
+        elif old.had.keys() < item.had.keys():
+            # "I had one too" is half each here, which doesn't sound like one. This scored 0.89 or more for
+            # joining, and 0.06 or less for "no, that was mine" and "I had a quarter".
+            had_it, joined = (
+                " and ".join(_named(who) for who in draft.people if who.id in ids)
+                for ids in (old.had, item.had.keys() - old.had.keys())
+            )
+            questions[f"{item.id} count shared"] = (
+                f"Does speaker_said have a word like too, also, as well or bhi, so that {joined} had the "
+                f"{item.name} along with {had_it}, with no fraction or percentage?"
+            )
     return questions
 
 
@@ -492,7 +557,7 @@ def find_doubts(draft: Draft, before: Draft, chance: dict[str, float], whole: bo
         if item.id not in chance:
             continue
         old = was[item.id]
-        changed = (item.had, item.pieces) != (old.had, old.pieces)
+        changed = item.split != old.split
         not_named = named and item.id not in named  # and they did name others
         if changed and not whole and (chance[item.id] < VERY_UNLIKELY or not_named):
             doubts.not_mentioned.add(item.id)
@@ -519,22 +584,31 @@ def find_doubts(draft: Draft, before: Draft, chance: dict[str, float], whole: bo
         if item.id in doubts.items:
             likely_ones = [who.id for who in draft.people if chance[f"{item.id} {who.id}"] >= LIKELY]
             doubts.had_some[item.id] = likely_ones
-        elif chance.get(f"{item.id} swapped", 0) >= count - 0.1:
+        elif f"{item.id} swapped" in chance and chance[f"{item.id} swapped"] >= count - 0.1:
             doubts.each_or_between.add(item.id)
     return doubts
 
 
-def _swap_each(changes: Changes, before: Draft, reply: Reply, items: set[str], rest: bool) -> Draft | None:
-    """The same split, but with "one each" read as "one between them" and the other way round."""
+def _swap_each(changes: Changes, before: Draft, reply: Reply, items: set[str], rest: bool) -> Draft:
+    """The same split, but with "one each" read as "one between them" and the other way round.
+
+    An item stays as it is where that would only raise a question.
+    """
     other = Changes(changes.draft)
     _put_back(other.draft, before, items)
     other.add_who(reply, only=items, keep_others=rest, swap_each=True)
-    return None if other.problems else other.draft
+    _put_back(other.draft, changes.draft, other.in_question())
+    return other.draft
 
 
-def _had(draft: Draft) -> dict[str, tuple[dict, dict]]:
-    """Who had each item, to see what changed."""
-    return {item.id: (item.had, item.pieces) for item in draft.items}
+def splits_differ(one: Item, other: Item) -> bool:
+    """Without pieces on both, it's only what each had that counts. One plate each, or one between two,
+    is half a plate either way."""
+    return one.had != other.had or bool(one.pieces and other.pieces and one.pieces != other.pieces)
+
+
+def _splits(draft: Draft) -> dict[str, tuple[dict, dict]]:
+    return {item.id: item.split for item in draft.items}
 
 
 def _put_back(draft: Draft, before: Draft, items: set[str]) -> None:

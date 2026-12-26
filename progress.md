@@ -13,7 +13,7 @@
 
 | What | Result on 2026-12-26 and 27 |
 | --- | --- |
-| `./init.sh live` | Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: "no, it was for me and Rahul" got a needless question, though it was right in runs 3 and 4. |
+| `./init.sh live` | Passes, after the review of 2026-12-27. 66 of 68 sentences, half of them within 0.5s, slowest 1.3s. Both misses asked a question, and neither gave a wrong split: "no, it was for me and Rahul", and "naan maine do khaye, un dono ne ek ek". |
 | The same, on the code before quantities were reworked | 59 of 60. Missed "Rahul ate 60 percent of the biryani and I had the rest" |
 | Sentences not seen before, on three real bills | 67 of 73 right the first time (21/25, 24/24, 22/24) |
 | Real receipt photos | 198 of the 201 that list dishes add up. About 4s each |
@@ -28,6 +28,12 @@
 | 3 | Passed, 64 of 65 sentences. In the sentence from run 1, everyone also got a coke nobody mentioned. Fixed: a dish they didn't name stays as it was when they named another |
 | 4 | Passed, 65 of 65 |
 | 5 | Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: "no, it was for me and Rahul" got a needless question, though it was right in runs 3 and 4. |
+| | **After the code review of `server/splits`, which fixed 7 wrong splits and needless questions** |
+| 6 | Failed 1 of 12 tests: the whole conversation, where "un dono ne ek ek" was asked about. The code before the review did that in 4 of 6 runs too. The sentence score wasn't captured |
+| 7 | Failed the same test. 67 of 68 sentences: "I had one lime soda too" took the soda from Rahul |
+| 8 | Failed the same test. The sentence score wasn't captured. The test now answers "ek ek" when it's asked, as agreed, and still wants the same split |
+| 9 | Passed, 67 of 68. The lime soda was still wrong, because the Prism question had been measured without the app's real context. Fixed, then right 10 of 10 |
+| 10 | Passed, 66 of 68, as in the table above. One live test, for a discount that's too much, was added after it and run on its own |
 
 The original 60 sentences are the ones we tuned on, so 67 of 73 is the more honest number. Most of those misses were fixed afterwards.
 
@@ -35,6 +41,10 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 
 **Known misses**
 
+- "maine bhi lime soda piya", when Rahul already had it, gets an odd question ("Priya ne kya khaaya ya piya?"). "I had one lime soda too" is right.
+- "I had one lime soda", without "too", when Rahul already had it, sometimes moves it to the speaker and sometimes asks.
+- "I had 2 naan", then "Rahul and I also shared one" replaces the 2 or asks, instead of adding.
+- Whether a dish comes as a plate of pieces is Prism's guess from its name. A brownie counts as sliced, so it can ask one question too many.
 - "I'll pay for Tara's burger" is noted as Tara having it.
 - Percentages for some and "we split the rest" in one sentence can come out wrong.
 - Sharing some of a line, when Sarvam-105B hears it as all of them: "do naan hum teeno ne baant ke khaye" gives everyone 4/3, and "நானும் Rahul-உம் ஒரு கோக் ஷேர் பண்ணோம்" shares all 3 Coke. Prism agrees with it, so nothing is asked. The Hindi "एक कोक मैंने और राहुल ने मिलकर पी" is asked about.
@@ -75,7 +85,7 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - **A number is stored with what it counts,** decided 2026-12-26: `units` on the bill, `pieces` of a plate, or a `share` of the whole line. Pieces stay in the draft as they were said, and the split is worked out from them again after every new count.
 - **"One each" or "one between them" is asked about when both fit.** Sarvam-105B mixes them up in both directions, and more prompt wording didn't help. The user's call on 2026-12-27: stop tuning it and ask.
 - **A discount never takes anyone below zero.** What doesn't fit waits on items nobody has been given yet. If there still isn't enough, it asks how much it was and who it was for. Cashback works the same way.
-- **Measure a Prism question before relying on it.** Wording matters more than expected: ask it about right and wrong answers and pick the wording that separates them. The thresholds in `understand.py` come from that.
+- **Measure a Prism question before relying on it.** Wording matters more than expected: ask it about right and wrong answers and pick the wording that separates them. The thresholds in `understand.py` come from that. Measure with the exact state the app sends: one wording scored 0.92 with extra context and 0.16 without it.
 
 ## Sarvam lessons
 

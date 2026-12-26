@@ -2,8 +2,29 @@
 
 import time
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 
-from tests.live.sentences import CASES, wrong
+from server.splits.draft import Draft, Item, Person
+from server.splits.prompts import Turn
+from server.splits.understand import understand
+from tests.live.sentences import CASES, START, wrong
+
+
+def test_two_pieces_of_momos_are_not_two_plates():
+    draft = Draft(
+        people=[Person(id="me", name="Me"), Person(id="p2", name="Rahul")],
+        items=[
+            Item(id="i1", name="Veg Steam Momos", quantity=2, amount=240_00),
+            Item(id="i2", name="Butter Naan", quantity=4, amount=200_00),
+        ],
+    )
+    rest = understand(
+        draft, Turn(START, "I had one piece of momos and the rest was Rahul's"), "en-IN"
+    ).changes
+    assert rest.problems == ["How many pieces of the Veg Steam Momos did Rahul have?"]
+    for said in ("I had two pieces of the momos", "Rahul had six pieces of the momos"):
+        draft = understand(draft, Turn(START, said), "en-IN").changes.draft
+    assert draft.items[0].had == {"me": Fraction(1, 2), "p2": Fraction(3, 2)}
 
 
 def test_nine_in_ten_sentences_are_understood():

@@ -49,6 +49,9 @@ class Changes:
         if item:
             self._about[problem] = item.id
 
+    def in_question(self) -> set[str]:
+        return {self._about[problem] for problem in self.problems if problem in self._about}
+
     def forget(self, items: set[str]) -> None:
         """Drops the questions about these, because who had them has been worked out again."""
         self.problems = [problem for problem in self.problems if self._about.get(problem) not in items]
@@ -107,7 +110,6 @@ class Changes:
             people, number = self.seat_all(entry.people), getattr(entry, of) or "all"
             if not item or item.id not in items or len(people) < 2 or _clean(number) in ("all", "rest"):
                 continue
-            names = ["you" if one.id == ME else one.name for one in self.draft.people if one.id in people]
             what = {
                 "units": item.name,
                 "pieces": f"pieces of the {item.name}",
@@ -115,7 +117,8 @@ class Changes:
             }
             them = "you" if ME in people else "them"
             self.ask(
-                f"Did {' and '.join(names)} have {number} {what[of]} each, or {number} between {them}?", item
+                f"Did {self._called({*people})} have {number} {what[of]} each, or {number} between {them}?",
+                item,
             )
         swapped = {item.id: item for item in other.items}
         for item in self.draft.items:
@@ -136,7 +139,9 @@ class Changes:
 
     def _take_off(self, item: Item, entry: NotHad) -> None:
         people = (
-            [person.id for person in map(self._find, entry.people) if person] if entry.people else [*item.had]
+            [person.id for person in map(self._find, entry.people) if person]
+            if entry.people
+            else [*{*item.had, *item.pieces}]
         )
         for who in people:
             _remove(item, who)
@@ -148,6 +153,9 @@ class Changes:
         for item in self.draft.items:
             left = item.quantity - sum(item.had.values(), Fraction(0))
             if left > 0 and item.id not in besides:
+                if item.waits_for_pieces and not item.pieces.keys() <= {*people}:
+                    self._ask_pieces(item, {*people} - item.pieces.keys() or {*people})
+                    continue
                 item.had |= {who: item.had.get(who, Fraction(0)) + left / len(people) for who in people}
                 item.pieces = {}  # they no longer say what everyone had
                 self.swept.add(item.id)
@@ -207,23 +215,26 @@ class Changes:
 
         others = {} if whole else {who: units for who, units in item.had.items() if who not in named}
         noted = {} if whole else {who: count for who, count in item.pieces.items() if who not in named}
-        if item.quantity == 1 and (pieces or noted or sum(counted.values()) > 1):
+        number = sum(counted.values())
+        if (item.quantity == 1 and (pieces or noted or number > 1)) or (noted and number > item.quantity):
             # Nobody had four of a single plate, so that's pieces of it, and so is a one next to it
             pieces |= {who: count for who, count in counted.items() if count >= 1}
             counted = {who: share for who, share in counted.items() if share < 1}
         item.pieces = noted | pieces
-        if item.quantity > 1 and sum(item.pieces.values()) <= item.quantity:
-            counted |= item.pieces  # two pieces of four naan are two of them
-        elif item.pieces:
+        if item.pieces:
             self._divide(item, counted, others, sharing)
             return
-        if item.quantity == 1 and counted and sum(item.had.values(), Fraction(0)) == 1:
+        given_out = item.quantity == 1 and sum(item.had.values(), Fraction(0)) == 1
+        joins = bool(given_out and others and number == 1 and len(counted) == 1)  # "I had one too"
+        if joins:
+            sharing, counted = sharing | dict.fromkeys(counted, Fraction(1)), {}
+        if given_out and counted:
             # The plate was all given out, so the others make room for a new number, or fill what it leaves
             sharing, others = sharing or others, {}
         had = others | counted
         if sharing:
             left = item.quantity - sum(had.values(), Fraction(0))
-            if left <= 0 and not whole:
+            if left <= 0 and not whole and not joins:
                 sharing = {}  # "the rest", and there isn't any
             elif left <= 0 and item.quantity == 1:
                 # Joining a plate that was already shared out: a portion like the others had
@@ -258,15 +269,22 @@ class Changes:
         if left <= 0:
             unsure |= {*fixed}
         if unsure:
-            names = ["you" if one.id == ME else one.name for one in self.draft.people if one.id in unsure]
-            self.ask(f"How many pieces of the {item.name} did {' and '.join(names)} have?", item)
+            self._ask_pieces(item, unsure)
         if unsure or (len(item.pieces) == 1 and not all_given_out):
             item.had = item.had | counted
             return
         whole = sum(item.pieces.values())
         item.had = fixed | {who: left * count / whole for who, count in item.pieces.items()}
 
+    def _ask_pieces(self, item: Item, people: set[str]) -> None:
+        self.ask(f"How many pieces of the {item.name} did {self._called(people)} have?", item)
+
     # --- People, by the names the model uses
+
+    def _called(self, people: set[str]) -> str:
+        return " and ".join(
+            "you" if one.id == ME else one.name for one in self.draft.people if one.id in people
+        )
 
     def _find(self, name: str) -> Person | None:
         if _is_me(name):

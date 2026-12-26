@@ -320,6 +320,22 @@ CASES = [
         "Who had the Dal Makhani?",
         dict(paneer="Me 1/2, Rahul 1/4, Priya 1/4"),
     ),
+    ("naan ke do piece mere the", table("Rahul"), START, dict(naan="Me 2")),
+    (
+        ("Rahul had the lime soda", "I had one lime soda too"),
+        table("Rahul Priya"),
+        START,
+        dict(soda="Me 1/2, Rahul 1/2"),
+    ),
+    (
+        ("I had 2 pieces of the paneer", "everything else was Rahul's"),
+        table("Rahul"),
+        START,
+        dict(
+            biryani="Rahul 1", dal="Rahul 1", naan="Rahul 4", coke="Rahul 3", soda="Rahul 1", jamun="Rahul 2"
+        )
+        | dict(asks=True),
+    ),
     # Answers that only make sense with the question
     (
         "no, it was for me and Rahul",

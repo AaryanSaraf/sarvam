@@ -71,6 +71,8 @@ class Turn:
     said: str
     earlier: str = ""
     """What they said before that, only for when this points back to it: "he had the naan too"."""
+    in_pieces: bool = False
+    """They counted pieces or slices, not what the bill counts."""
 
     def state(self) -> dict:
         """For Prism, to go with whatever else a question is about."""
@@ -106,7 +108,7 @@ def describe(draft: Draft) -> str:
     lines = ["Bill:"]
     for item in draft.items:
         had = ", ".join(f"{names[who]} {number}" for who, number in item.as_said().items()) or "nobody yet"
-        if item.pieces.keys() - item.had.keys():
+        if item.waits_for_pieces:
             had += ", the other pieces nobody yet"
         lines.append(
             f"{item.id} | {item.name} | quantity {item.quantity} | Rs {_rupees(item.amount)} | {had}"

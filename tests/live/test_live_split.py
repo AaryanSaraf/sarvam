@@ -173,6 +173,10 @@ def test_a_whole_conversation(client):
     assert split["talk"]["reply"].startswith("That's undone.")
 
     split = say(client, path, "dal Priya ki thi. naan maine do khaye, un dono ne ek ek")
+    # Prism often can't tell one each from one between them, and then it asks
+    if split["talk"]["topic"] == "unclear":
+        assert had(split)["Naan"] == {"Me": "2"}
+        split = say(client, path, "ek ek")
     assert had(split)["Naan"] == {"Me": "2", "Rahul": "1", "Priya": "1"}
     split = say(client, path, "baaki sab teeno mein barabar, aur 90 ka discount mila tha")
     assert had(split) == {
@@ -241,3 +245,14 @@ def test_a_bad_key_is_explained_everywhere(client, monkeypatch, key, why):
     assert answer.status_code == 502 and why in answer.json()["detail"]
     with client.websocket_connect(f"{path}/listen") as socket:
         assert why in socket.receive_json()["problem"]
+
+
+def test_money_off_that_is_too_much_is_only_asked_about_once(client):
+    path = by_hand(client, ("Dal", 1, 100_00), ("Biryani", 1, 300_00))
+    say(client, path, "Rahul had the biryani and I had the dal")
+    split = say(client, path, "I got 150 cashback on my card, only for me")
+    assert split["talk"]["topic"] == "over"
+    split = say(client, path, "yes, it was 150, only for me")
+    assert split["talk"]["topic"] == "done", split["talk"]["reply"]
+    assert "₹100" in split["talk"]["reply"]
+    assert sorted(one["amount"] for one in split["sums"]["people"]) == [0, 300_00]

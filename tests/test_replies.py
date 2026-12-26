@@ -16,8 +16,8 @@ def table(naan=None, dal=None, **fields):
     )
 
 
-def said(draft, problems=(), asked=False):
-    return replies.what_next(draft, work_out(draft), list(problems), asked)
+def said(draft, problems=(), asked=False, asked_too_much=()):
+    return replies.what_next(draft, work_out(draft), list(problems), asked, asked_too_much)
 
 
 def test_it_starts_by_asking_who_was_there():
@@ -60,6 +60,22 @@ def test_a_discount_that_is_more_than_someones_share_asks():
         "The ₹150 discount is more than you had to pay. How much was it, and who was it for?"
     )
     assert [person.amount for person in work_out(draft).people] == [0, 200_00]
+
+
+def test_money_off_that_is_too_much_is_asked_about_once():
+    """They confirm it, or can't say. It stays capped, and the last line says so."""
+    mine = Extra(id="x1", kind="cashback", name="Card", amount=150_00, people=["me"])
+    draft = table(naan={"me": 2, "p2": 2}, dal={"p2": 1}, extras=[mine])
+    first = said(draft)
+    again = said(draft, asked_too_much=[first.too_much])
+    assert again.topic == "done"
+    assert again.text == (
+        "That's everything. Rahul ₹200 and you ₹0. The ₹150 cashback is more than you had to pay, "
+        "so only ₹100 of it counts."
+    )
+    # Changing the amount is a new thing to ask about
+    draft.extras[0].amount = 120_00
+    assert said(draft, asked_too_much=[first.too_much]).topic == "over"
 
 
 def test_problems_come_first():

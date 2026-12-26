@@ -4,9 +4,19 @@ from fractions import Fraction
 
 import pytest
 
+from server.splits.changes import Changes
 from server.splits.confirm import differences, take_back
 from server.splits.draft import Draft, Extra, Item, Person
-from server.splits.understand import _groups, _said_in_full, _without_ids, find_doubts
+from server.splits.hearing import Reply
+from server.splits.understand import (
+    _about_shares,
+    _groups,
+    _said_in_full,
+    _swap_each,
+    _without_ids,
+    find_doubts,
+    splits_differ,
+)
 
 
 def table(**had):
@@ -202,3 +212,50 @@ def test_a_name_said_as_printed_is_not_unclear():
     assert found("a masala dosa for me") == ["i1."]
     # Two lines called the same thing, and half a name, are still unclear
     assert found("a coke and a dosa") == []
+
+
+def swapped(quantities, entries):
+    """What was heard, and the same with "each" and "between them" the other way round."""
+    before = table()
+    before.items = [
+        Item(id=f"i{n}", name=f"Dish {n}", quantity=quantity, amount=100_00)
+        for n, quantity in enumerate(quantities, 1)
+    ]
+    reply, changes = Reply({"had": entries}), Changes(before)
+    changes.add_who(reply)
+    return changes.draft, _swap_each(changes, before, reply, {item.id for item in before.items}, rest=False)
+
+
+def test_both_meanings_of_sharing_one_plate_are_the_same_split():
+    now, other = swapped([1], [{"item": "i1", "people": ["Me", "Rahul"], "units": "1"}])
+    assert not splits_differ(now.items[0], other.items[0])
+    now, other = swapped([4], [{"item": "i1", "people": ["Me", "Rahul"], "units": "1"}])
+    assert splits_differ(now.items[0], other.items[0])
+
+
+def test_a_question_about_one_dish_does_not_stop_the_other_meaning_being_tried_on_another():
+    now, other = swapped(
+        [1, 4],
+        [
+            {"item": "i1", "people": ["Me"], "pieces": "2"},
+            {"item": "i1", "people": ["Rahul"], "units": "rest"},
+            {"item": "i2", "people": ["Me", "Rahul"], "units": "1"},
+        ],
+    )
+    assert other.items[0] == now.items[0]
+    assert other.items[1].had == {"me": 1, "p2": 1}
+
+
+def test_nothing_is_asked_when_the_other_meaning_was_not_scored():
+    sure = {"i1": 0.98, "i1 me": 0.96, "i1 p2": 0.97, "i1 number": 0.1, "i1 count": 0.05}
+    assert find_doubts(table(me="1/2", p2="1/2"), table(), sure).each_or_between == set()
+
+
+def test_joining_what_someone_had_is_asked_about_in_words_too():
+    """ "I had one too" doesn't sound like half each, so Prism would refuse the right split."""
+    asked = _about_shares(table(me="1/2", p2="1/2"), table(me="1/2", p2="1/2").items[0], table(p2=1).items[0])
+    assert "the speaker had the Paneer along with Rahul" in asked["i1 count shared"]
+    quarter = _about_shares(
+        table(me="1/4", p2="3/4"), table(me="1/4", p2="3/4").items[0], table(p2=1).items[0]
+    )
+    assert "i1 count shared" not in quarter

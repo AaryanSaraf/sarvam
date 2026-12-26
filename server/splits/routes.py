@@ -64,6 +64,8 @@ class Talk(BaseModel):
     changed: list[str] = []
     """Ids of the items, people and extras that the reply is about."""
     asked_about_paying: bool = False
+    asked_too_much: list[str] = []
+    """Money off that was more than someone's share, and that we've asked about."""
 
 
 class View(BaseModel):
@@ -90,7 +92,7 @@ def view(split: Split) -> View:
         draft=draft,
         sums=sums,
         talk=talk,
-        next=replies.what_next(draft, sums, [], talk.asked_about_paying).text,
+        next=replies.what_next(draft, sums, [], talk.asked_about_paying, talk.asked_too_much).text,
         can_undo=bool(split.undo),
     )
 
@@ -236,7 +238,8 @@ def edit(split_id: uuid.UUID, body: Edit, user: CurrentUser, db: Db) -> View:
     last = Talk.model_validate(split.talk.get("last", {}))
     follow_lines(Draft.model_validate(split.draft), body.draft)
     # What we said last may not be true any more
-    change(split, body.draft, Talk(language=last.language, asked_about_paying=last.asked_about_paying))
+    asked = last.model_dump(include={"language", "asked_about_paying", "asked_too_much"})
+    change(split, body.draft, Talk(**asked))
     if split.stage != body.stage:
         split.stage, split.undo = body.stage, []  # undo stays on the screen they're looking at
     db.commit()
@@ -275,7 +278,7 @@ def say(split_id: uuid.UUID, body: Said, user: CurrentUser, db: Db) -> View:
     version, before = split.version, Draft.model_validate(split.draft)
     older = Draft.model_validate(split.undo[-1]) if split.undo else None
     last = Talk.model_validate(split.talk.get("last", {}))
-    coming = replies.what_next(before, work_out(before), [], last.asked_about_paying)
+    coming = replies.what_next(before, work_out(before), [], last.asked_about_paying, last.asked_too_much)
     asked = last.reply or coming.text
     was_about_paying = (last.topic if last.reply else coming.topic) == "paid"
     db.commit()  # gives the connection back while the models think
@@ -286,7 +289,12 @@ def say(split_id: uuid.UUID, body: Said, user: CurrentUser, db: Db) -> View:
     changed = _changed(before, draft)
     talk = Talk(heard=body.text, language=heard.language, changed=changed)
     talk.asked_about_paying = last.asked_about_paying or was_about_paying
-    coming = replies.what_next(draft, work_out(draft), heard.changes.problems, talk.asked_about_paying)
+    talk.asked_too_much = last.asked_too_much
+    if not last.reply and coming.too_much:  # after a change by hand, it's on the screen instead
+        talk.asked_too_much = [*talk.asked_too_much, coming.too_much]
+    coming = replies.what_next(
+        draft, work_out(draft), heard.changes.problems, talk.asked_about_paying, talk.asked_too_much
+    )
     if heard.question:
         talk.topic, talk.reply = "unclear", heard.question
     else:
@@ -297,6 +305,8 @@ def say(split_id: uuid.UUID, body: Said, user: CurrentUser, db: Db) -> View:
         elif not changed and not heard.changes.problems and not was_about_paying:
             text = f"I didn't hear anything about the bill in that. {text}"
         talk.topic, talk.reply = coming.topic, replies.in_their_language(text, heard.language)
+        if coming.too_much:
+            talk.asked_too_much = [*talk.asked_too_much, coming.too_much]
 
     split = find(db, user, split_id, lock=True)
     db.refresh(split)

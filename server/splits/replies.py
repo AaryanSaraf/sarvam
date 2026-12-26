@@ -5,6 +5,7 @@ sentence into the speaker's language, and is ignored if it changes a number.
 """
 
 import re
+from collections.abc import Collection
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
@@ -36,12 +37,21 @@ Topic = Literal["unclear", "start", "over", "left", "paid", "done"]
 class Next:
     topic: Topic
     text: str
+    too_much: str = ""
+    """The money off this asks about, because it's more than someone's share."""
 
 
 START = Next("start", "Who was there, and who had what?")
 
 
-def what_next(draft: Draft, sums: Sums, problems: list[str], asked_about_paying: bool) -> Next:
+def what_next(
+    draft: Draft,
+    sums: Sums,
+    problems: list[str],
+    asked_about_paying: bool,
+    asked_too_much: Collection[str] = (),
+) -> Next:
+    """`asked_too_much` is the `too_much` of earlier questions, which are only asked once."""
     if problems:
         return Next("unclear", " ".join(problems[:2]))
     names = {item.id: item for item in draft.items}
@@ -54,14 +64,18 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked_about_paying:
             )
     called = {person.id: "you" if person.id == ME else person.name for person in draft.people}
     extras = {extra.id: extra for extra in draft.extras}
+    capped = ""
     for extra in sums.extras:
         if extra.too_much_for:
             line, who = extras[extra.id], _and([called[person] for person in extra.too_much_for])
-            too_much = f"The {size(line)} {line.kind} is more than {who} had to pay."
-            return Next("over", f"{too_much} How much was it, and who was it for?")
+            too_much = f"The {size(line)} {line.kind} is more than {who} had to pay"
+            about = f"{line.id} {size(line)} {' '.join(sorted(line.people))}"
+            if about not in asked_too_much:
+                return Next("over", f"{too_much}. How much was it, and who was it for?", about)
+            capped += f" {too_much}, so only {rupees(-extra.amount)} of it counts."
     unfinished = [item for item in sums.items if item.left]
     # "Rahul had 4" is only clear when nothing else is being asked about
-    in_pieces = [item for item in unfinished if names[item.id].pieces.keys() - names[item.id].had.keys()]
+    in_pieces = [item for item in unfinished if names[item.id].waits_for_pieces]
     left = [_what_is_left(names[item.id], item.left) for item in in_pieces[:1] or unfinished]
     if left and not any(item.had or item.pieces for item in draft.items):
         return START
@@ -75,14 +89,14 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked_about_paying:
             "paid", f"Did you pay the full {rupees(sums.total)}, or was there a discount, tip or cashback?"
         )
     if len(sums.people) > 6:
-        return Next("done", f"That's everything, split between {len(sums.people)} people.")
+        return Next("done", f"That's everything, split between {len(sums.people)} people.{capped}")
     others_first = sorted(sums.people, key=lambda person: person.id == ME)
     owed = _and([f"{called[person.id]} {rupees(person.amount)}" for person in others_first])
-    return Next("done", f"That's everything. {owed[0].upper()}{owed[1:]}.")
+    return Next("done", f"That's everything. {owed[0].upper()}{owed[1:]}.{capped}")
 
 
 def _what_is_left(item: Item, left: Fraction) -> str:
-    if item.pieces.keys() - item.had.keys():  # not enough of them yet to say what part each had
+    if item.waits_for_pieces:
         return f"the other pieces of the {item.name}"
     if left == item.quantity:
         return f"the {item.name}" if left == 1 else f"the {left} {item.name}"

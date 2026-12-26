@@ -41,6 +41,16 @@ class Item(Part):
     pieces: dict[Id, Units] = {}
     """Pieces of a plate, as they were said. `had` is worked out from them, again with every new count."""
 
+    @property
+    def split(self) -> tuple[dict[str, Fraction], dict[str, Fraction]]:
+        """Who had it, to tell whether that changed."""
+        return self.had, self.pieces
+
+    @property
+    def waits_for_pieces(self) -> bool:
+        """Someone counted theirs, and that's no use until we know how many the others had."""
+        return bool(self.pieces.keys() - self.had.keys())
+
     def as_said(self) -> dict[str, str]:
         """For the models, which can match "4 pieces" to what they hear but not the 2/3 it comes to."""
         pieces = {who: f"{count} piece{'s' * (count != 1)}" for who, count in self.pieces.items()}
