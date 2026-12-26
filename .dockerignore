@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!server
+!web
+**/__pycache__
+web/node_modules
+web/dist

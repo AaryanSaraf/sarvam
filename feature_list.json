@@ -1,0 +1,146 @@
+{
+  "features": [
+    {
+      "id": "feat-001",
+      "name": "Clean slate",
+      "description": "Old MVP removed. Server, database, web app, tests and container set up and running locally.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "2026-12-25: 11 server tests and 3 web tests pass. Container built and started; /api/health reports the database up, unknown pages return the app, unknown API paths return 404. Page checked at 375x812 in dark and light."
+    },
+    {
+      "id": "feat-003",
+      "name": "Theme, sidebar and Home",
+      "description": "The look and the frame every screen sits in, plus Home on sample data, at phone and desktop size in both themes. Done when the user approves the look.",
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "in-progress",
+      "evidence": "2026-12-26: built and checked in Chrome at 1436 and 375 wide, dark and light: no sideways scroll, no text under 4.5:1 contrast, every link opens. Waiting for the user to approve the look."
+    },
+    {
+      "id": "feat-014",
+      "name": "Instant Split",
+      "description": "One bill, one person talking, no group. Scan a bill, check and correct what was read, then say who had what and any discount, tip, cashback or final amount. Each reply shows how every item is split and what each person owes, all of it correctable by tapping, and asks out loud when something is unclear. Works on localhost first; the live link comes with feat-009.",
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "in-progress",
+      "evidence": "2026-12-26, all with live Sarvam. ./init.sh live passes, with 60 of 60 sentences understood. 207 real receipt photos read by Document AI: 201 list dishes, and 198 of those add up to the printed total. 73 sentences written for three real bills and not tuned on beforehand: 67 right the first time (21/25, 24/24, 22/24). In Chrome at 375px on the container: two real Indian bills went from photo to a split that adds up to the paisa, one of them from a single spoken explanation. Also checked there: typing, tapping to correct, undo out loud, cashback, amount paid, renaming, blocked microphone, offline, silence, two tabs, wrong files. Not checked: a real person's voice, a noisy room, a real phone. The user hasn't tried it yet."
+    },
+    {
+      "id": "feat-010",
+      "name": "Add entry, Entries and Accounts",
+      "description": "Add, edit and delete expenses, income and transfers by hand, each paid from an account. Saved in Postgres. Home, Entries and Accounts read real data.",
+      "dependencies": [
+        "feat-003"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-011",
+      "name": "Groups by hand",
+      "description": "Groups, people by name, equal, amount, percent and share splits, loans, balances, settling up and invite links. Shares add up to the exact paisa.",
+      "dependencies": [
+        "feat-010"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-012",
+      "name": "Analytics",
+      "description": "Running total, periods, by category, by account, biggest expenses.",
+      "dependencies": [
+        "feat-010"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-002",
+      "name": "Test the risky part",
+      "description": "30 real phrases in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and English through Saaras and Sarvam-105B, and 5 bills through Document AI. Accuracy and waiting time recorded. Gate: at least 27 of 30 phrases give the right amounts.",
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-004",
+      "name": "Say it",
+      "description": "Speak two expenses in Hinglish, see live words, fix one by voice, save both. Typing takes the same path. With the mic refused, the network lost or Sarvam down, an entry can still be added by hand. First version worth submitting.",
+      "dependencies": [
+        "feat-002",
+        "feat-010"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-005",
+      "name": "Scan it",
+      "description": "A bill photo or UPI payment screenshot becomes a draft. Items add up to the printed total, or the app says they don't.",
+      "dependencies": [
+        "feat-004"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-006",
+      "name": "Split it",
+      "description": "Three phones split one scanned bill by voice, and the shares add up to the exact paisa. Pay page.",
+      "dependencies": [
+        "feat-005",
+        "feat-011"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-007",
+      "name": "Ask it",
+      "description": "A spoken question gets a correct spoken answer, with the entries behind it.",
+      "dependencies": [
+        "feat-004",
+        "feat-012"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-013",
+      "name": "Setup, Recurring, Goals and Categories",
+      "description": "The remaining screens in docs/screens.md. Only if there is time before voice and scanning.",
+      "dependencies": [
+        "feat-010"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-008",
+      "name": "Finish",
+      "description": "Scrolling website, sample month that opens without sign-up, checks on real phones, README with setup steps, demo video.",
+      "dependencies": [
+        "feat-006",
+        "feat-007"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-009",
+      "name": "Live link",
+      "description": "The container running on a public HTTPS address with its own Postgres, per-visitor request limits and a daily Sarvam spending cap.",
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "blocked",
+      "evidence": "Waiting for the user to create a Railway or Render account."
+    }
+  ]
+}

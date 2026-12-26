@@ -1,0 +1,43 @@
+/* Design tokens. Components use these names, never raw colours.
+   light-dark() follows the device, or data-theme on <html> when set. */
+:root {
+  color-scheme: dark light;
+
+  --background: light-dark(#faf7f0, #191713);
+  /* The card at the top of a page that holds its main number */
+  --well: light-dark(#fbe7b2, #0a0907);
+  --sheet: light-dark(#ffffff, #1f1c18);
+  --raised: light-dark(#f0ebe0, #2c2822);
+  --line: light-dark(#17140f1f, #f3ede11f);
+
+  --text: light-dark(#17140f, #f3ede1);
+  --muted: light-dark(#6a6256, #b3aa9b);
+
+  /* What's live right now: listening, today, the amount being heard */
+  --accent: light-dark(#8a5a00, #f0b429);
+  --on-accent: light-dark(#ffffff, #12100d);
+
+  /* The logo coin, the same in both themes */
+  --brand: #f0b429;
+  --on-brand: #12100d;
+
+  --money-in: light-dark(#0f7a45, #45c486);
+  --money-owed: light-dark(#bf3128, #ff7a70);
+
+  /* Chart series, always used in this order. Checked for colour blindness. */
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#00b894, #00a888);
+  --series-3: light-dark(#6a4ce2, #9887ef);
+  --series-4: light-dark(#ee7fac, #e24d8b);
+
+  --ease-settle: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

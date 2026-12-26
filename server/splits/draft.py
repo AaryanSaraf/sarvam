@@ -1,0 +1,95 @@
+"""What a split is made of. Money is whole paise, and shares of an item are exact fractions."""
+
+from fractions import Fraction
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+MAX_ITEMS = 100
+MAX_PEOPLE = 30
+MAX_EXTRAS = 20
+MOST_MONEY = 10_00_00_000_00  # Rs 10 crore, so sums stay well inside a JavaScript number
+
+# The person doing the talking. They can be renamed, but the id stays.
+ME = "me"
+
+Id = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]{1,12}$")]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Money = Annotated[int, Field(ge=0, le=MOST_MONEY)]
+Units = Annotated[Fraction, Field(gt=0, le=9999)]
+
+ExtraKind = Literal["charge", "discount", "tip", "cashback"]
+
+
+class Part(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Person(Part):
+    id: Id
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+class Item(Part):
+    id: Id
+    name: Name
+    quantity: int = Field(ge=1, le=999)
+    amount: Money
+    """Total for the line, not for one."""
+    had: dict[Id, Units] = {}
+    """How many units each person had. Sharing one plate between three is 1/3 each."""
+
+
+class Extra(Part):
+    """Anything that changes the amount besides the items: tax, a discount, a tip, cashback."""
+
+    id: Id
+    kind: ExtraKind
+    name: Name
+    amount: Money | None = None
+    percent: Fraction | None = Field(default=None, gt=0, le=100)
+    up_to: Money | None = None
+    """The most a percentage can come to, as in "30% off up to 150"."""
+    equally: bool = False
+    """Off: shared in proportion to what each person had."""
+    people: list[Id] = []
+    """Who it's for. Empty means everyone."""
+    printed: bool = False
+    """On the bill itself, so already part of its total."""
+
+    @model_validator(mode="after")
+    def one_size(self) -> Self:
+        if (self.amount is None) == (self.percent is None):
+            raise ValueError("Give an amount or a percentage")
+        return self
+
+
+class Draft(Part):
+    place: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+    people: list[Person] = Field(default=[Person(id=ME, name="Me")], max_length=MAX_PEOPLE)
+    items: list[Item] = Field(default=[], max_length=MAX_ITEMS)
+    extras: list[Extra] = Field(default=[], max_length=MAX_EXTRAS)
+    total: Money | None = None
+    """The total printed on the bill."""
+    paid: Money | None = None
+    """What was handed over in the end, when that isn't the total."""
+
+    @model_validator(mode="after")
+    def ids_make_sense(self) -> Self:
+        for parts in (self.people, self.items, self.extras):
+            if len({part.id for part in parts}) != len(parts):
+                raise ValueError("Two things have the same id")
+        people = {person.id for person in self.people}
+        for named in [*(item.had for item in self.items), *(extra.people for extra in self.extras)]:
+            if not people.issuperset(named):
+                raise ValueError("Someone in the split isn't in the list of people")
+        return self
+
+
+def new_id(prefix: str, taken: list) -> str:
+    """The next free id, like i7. Short, because the model reads and repeats them."""
+    used = {part.id for part in taken}
+    number = len(taken) + 1
+    while f"{prefix}{number}" in used:
+        number += 1
+    return f"{prefix}{number}"

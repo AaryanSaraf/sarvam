@@ -1,127 +1,75 @@
-import os
-import tempfile
-
-os.environ["DATABASE"] = os.path.join(tempfile.mkdtemp(), "test.db")
-
 import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app import main, sarvam
+from server import main
+from server.db import engine
+from server.guests import COOKIE
+from server.models import Base, User
+
+
+def test_health_reports_the_database(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["database"] is True
+
+
+def test_a_guest_keeps_their_ledger(client):
+    first = client.get("/api/me").json()
+    assert client.get("/api/me").json() == first
+
+
+def test_two_guests_get_different_ledgers(client):
+    assert client.get("/api/me").json()["id"] != TestClient(main.app).get("/api/me").json()["id"]
+
+
+def test_a_made_up_cookie_opens_nothing(client):
+    mine = client.get("/api/me").json()["id"]
+    stranger = TestClient(main.app, cookies={COOKIE: "guess"})
+    assert stranger.get("/api/me").json()["id"] != mine
+
+
+def test_the_cookie_itself_is_not_stored(client):
+    client.get("/api/me")
+    with Session(engine) as db:
+        assert db.scalar(select(User)).token_hash != client.cookies[COOKIE]
+
+
+@pytest.mark.parametrize("scheme,secure", [("http", False), ("https", True)])
+def test_the_cookie_is_locked_down(scheme, secure):
+    header = TestClient(main.app, base_url=f"{scheme}://testserver").get("/api/me").headers["set-cookie"]
+    assert "HttpOnly" in header and "SameSite=lax" in header
+    assert ("Secure" in header) is secure
+
+
+def test_migrations_match_the_models(database):
+    with engine.connect() as connection:
+        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
 
 @pytest.fixture
-def api():
-    with TestClient(main.app) as c:
-        yield c
+def built_web(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("the app")
+    (dist / "assets" / "a-123.js").write_text("code")
+    (tmp_path / "secret.txt").write_text("secret")
+    monkeypatch.setattr(main, "WEB", dist)
 
 
-@pytest.fixture
-def table(api):
-    return api.post("/api/tables", data={"host": "Asha"}).json()
+def test_the_server_serves_the_web_app(client, built_web):
+    assert client.get("/").text == "the app"
+    assert client.get("/groups/abc").text == "the app"
+    assert "immutable" in client.get("/assets/a-123.js").headers["cache-control"]
 
 
-def item(table, name):
-    return next(i["id"] for i in table["items"] if name in i["name"])
+def test_missing_files_and_api_paths_are_404(client, built_web):
+    assert client.get("/assets/old-999.js").status_code == 404
+    assert client.get("/api/nope").status_code == 404
 
 
-def test_sample_bill_has_the_missing_discount(table):
-    assert table["printed_total"] == 167000 and table["paid"] == 116900
-    assert table["warning"] is None
-    assert table["split"]["unclaimed"] == 116900
-
-
-def test_photo_is_read_in_the_background(api, monkeypatch):
-    async def read(image, kind):
-        return {"restaurant": "Cafe", "items": [{"name": "Dosa", "quantity": 2, "amount": "₹1,240.50"},
-                {"name": "Free papad", "quantity": 1, "amount": 0}, {"name": "Mithai", "quantity": 0.5, "amount": 200}],
-                "charges": None, "subtotal": None, "total": None}
-
-    monkeypatch.setattr(sarvam, "client", lambda: None)
-    monkeypatch.setattr(sarvam, "read_bill", read)
-    t = api.post("/api/tables", data={"host": "Asha"}, files={"bill": ("b.jpg", b"x", "image/jpeg")}).json()
-    t = api.get(f"/api/tables/{t['id']}").json()
-    assert t["status"] == "ready"
-    assert [(i["name"], i["qty"], i["amount"]) for i in t["items"]] == [("Dosa", 2, 124050), ("Mithai", 1, 20000)]
-    assert t["paid"] == 144050
-
-
-def test_unreadable_photo_leaves_an_editable_table(api, monkeypatch):
-    async def read(image, kind):
-        raise sarvam.SarvamProblem("blurry")
-
-    monkeypatch.setattr(sarvam, "client", lambda: None)
-    monkeypatch.setattr(sarvam, "read_bill", read)
-    t = api.post("/api/tables", data={"host": "Asha"}, files={"bill": ("b.jpg", b"x", "image/jpeg")}).json()
-    t = api.get(f"/api/tables/{t['id']}").json()
-    assert (t["status"], t["error"], t["items"]) == ("ready", "blurry", [])
-
-
-def test_voice_claim_is_heard_matched_and_applied(api, table, monkeypatch):
-    seen = {}
-
-    async def hear(audio, hints):
-        seen["hints"] = hints
-        return "biryani meri, naan do mere, paneer Bilal ke saath share kiya"
-
-    async def match(speaker, members, items, said):
-        return {"claims": [
-            {"action": "claim", "item_id": item(table, "Biryani"), "people": ["asha"], "units": 0, "shared": False},
-            {"action": "claim", "item_id": item(table, "Naan"), "people": ["Asha"], "units": 2, "shared": False},
-            {"action": "claim", "item_id": item(table, "Paneer"), "people": ["Asha", "Bilal"], "units": 0, "shared": True},
-            {"action": "claim", "item_id": "made-up", "people": ["Asha"], "units": 0, "shared": False},
-        ], "not_on_bill": ["raita"], "question": ""}
-
-    monkeypatch.setattr(sarvam, "transcribe", hear)
-    monkeypatch.setattr(sarvam, "match_claims", match)
-    r = api.post(f"/api/tables/{table['id']}/say", data={"person": "Asha"}, files={"audio": ("a.wav", b"x", "audio/wav")}).json()
-    assert "Butter Naan" in seen["hints"] and "Asha" in seen["hints"]
-    assert r["changes"] == ["Asha had Chicken Dum Biryani", "Asha had 2 × Butter Naan", "Asha + Bilal shared Paneer Tikka"]
-    assert r["missing"] == ["raita"]
-    assert r["table"]["members"] == ["Asha", "Bilal"]
-    people = r["table"]["split"]["people"]
-    assert people["Asha"] > people["Bilal"] > 0
-
-
-def test_correction_moves_an_item(api, table, monkeypatch):
-    url, coke = f"/api/tables/{table['id']}", item(table, "Biryani")
-    api.post(url + "/members", json={"name": "Priya"})
-    api.post(url + "/claims", json={"action": "claim", "item": coke, "people": ["Asha"]})
-
-    async def match(*_):
-        return {"claims": [
-            {"action": "claim", "item_id": coke, "people": ["Priya"], "units": 0, "shared": False},
-            {"action": "release", "item_id": coke, "people": ["Asha"], "units": 0, "shared": False},
-        ], "not_on_bill": [], "question": ""}
-
-    monkeypatch.setattr(sarvam, "match_claims", match)
-    r = api.post(url + "/say", data={"person": "Asha", "text": "nahi, Priya ki thi"}).json()
-    assert [c["people"] for c in r["table"]["claims"]] == [["Priya"]]
-
-
-def test_editing_the_bill_keeps_claims_and_checks_upi(api, table):
-    url, naan = f"/api/tables/{table['id']}", item(table, "Naan")
-    api.post(url + "/claims", json={"action": "claim", "item": naan, "people": ["Asha"], "units": 2})
-    bill = {"items": [{"id": naan, "name": "Garlic Naan", "qty": 4, "amount": 28000}], "paid": 20000, "payer": "Asha", "upi": "nope"}
-    assert api.put(url + "/bill", json=bill).status_code == 422
-    bill["upi"] = "asha@okbank"
-    t = api.put(url + "/bill", json=bill).json()
-    assert t["split"]["people"]["Asha"] == 10000 and t["split"]["unclaimed"] == 10000
-
-
-def test_no_key_is_explained(api, table, monkeypatch):
-    monkeypatch.setattr(sarvam, "api_key", lambda: "")
-    r = api.post(f"/api/tables/{table['id']}/say", data={"person": "Asha", "text": "naan"})
-    assert r.status_code == 502 and "SARVAM_API_KEY" in r.json()["detail"]
-    r = api.post("/api/tables", data={"host": "Asha"}, files={"bill": ("b.jpg", b"x", "image/jpeg")})
-    assert r.status_code == 502
-
-
-def test_polling_and_removal(api, table):
-    url = f"/api/tables/{table['id']}"
-    assert api.get(url, params={"v": table["version"]}).status_code == 204
-    api.post(url + "/members", json={"name": "Bilal"})
-    api.post(url + "/claims", json={"action": "claim", "item": item(table, "Dal"), "people": ["Asha", "Bilal"]})
-    t = api.delete(url + "/members/Bilal").json()
-    assert t["members"] == ["Asha"] and t["claims"][0]["people"] == ["Asha"]
-    assert api.delete(url + "/members/Asha").status_code == 409
-    assert api.get("/api/tables/nope").status_code == 404
+def test_files_outside_the_web_folder_stay_private(client, built_web):
+    assert "secret" not in client.get("/%2e%2e/secret.txt").text

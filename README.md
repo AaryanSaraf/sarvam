@@ -1,45 +1,65 @@
-# किसने खाया? (Kisne Khaya?)
+# PaiSay
 
-Snap the restaurant bill. Everyone opens one link and says what they ate, in their own language. The app matches each claim to the bill, calls out whatever nobody owned up to, and splits what was *actually paid*, so an app discount that isn't on the printed bill still reaches everyone fairly.
+A money tracker you talk to, in the language you'd say it in. Built with Sarvam AI for the Year-End Hackathon.
 
-Built for the Sarvam Year-End Hackathon.
+**Status: being built.** Splitting a bill works. The rest comes next, in the order set out in [PLAN.md](PLAN.md).
 
-## How it works
+## Split a bill by talking
 
-1. **Read the bill.** Document AI turns a photo into items, quantities, taxes and the total. If the items don't add up to the printed bill, the app says so.
-2. **Claim your food.** "Biryani meri, naan do mere, paneer sabne share kiya." Saaras transcribes it, using the dishes and friends' names as hints. Sarvam-105B matches it to bill lines, including corrections like "nahi, coke Priya ka tha".
-3. **Call it out.** Unclaimed items are stamped लावारिस. Bulbul announces them in any of 11 languages.
-4. **Settle.** Each person gets their exact share and a UPI link to whoever paid.
+Photograph a bill, check what was read, then say who had what: "Biryani Rahul ki thi, naan sabne ek ek liya, aur 30% off mila tha." You get what each person owes, and can fix anything by tapping it or saying so. It works in English and ten Indian languages.
 
-| Sarvam product | Job |
+| Sarvam product | What it does here |
 | --- | --- |
-| Document AI (Extract) | Bill photo to line items |
-| Saaras v4 | Voice claims to text |
-| Sarvam-105B | Text to claims on bill lines, and the call-out line |
-| Bulbul v4 Flash | The call-out voice |
+| Document AI | Reads the items, quantities, taxes and total off the photo |
+| Dictate | Turns speech into clean text while you talk |
+| Sarvam-105B | Picks out names, items and numbers from what you said |
+| Prism | Decides what a sentence is about, and checks each answer Sarvam-105B gives |
+| Bulbul | Says the reply or the next question out loud |
 
-No model does any arithmetic. [app/split.py](app/split.py) works in whole paise, and shares always add up to the amount paid.
+The models never do the sums. Our code works out each share in whole paise, so the shares always add up to what was paid.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and a [Sarvam API key](https://indus.sarvam.ai).
+You need [Docker](https://docs.docker.com/get-docker/) and a [Sarvam API key](https://indus.sarvam.ai).
 
 ```bash
 cp .env.example .env    # then put your key in .env
-uv run uvicorn app.main:app --port 8010
+docker compose up --build
 ```
 
-Open http://localhost:8010. Without a key, the sample bill still works by tapping.
+Open http://localhost:8000.
 
-Browsers only allow the microphone on `localhost` or HTTPS, so friends' phones need a deployed copy.
+Browsers only allow the microphone on `localhost` or HTTPS, so to use it on a phone you need a deployed copy.
+
+## Work on it
+
+You also need [uv](https://docs.astral.sh/uv/) and Node 22 or later.
 
 ```bash
-uv run pytest
+docker compose up -d db
+uv run alembic upgrade head
+npm --prefix web install
 ```
 
-## Good to know
+Then, in two terminals:
 
-- Anyone with a table's link can see and edit it.
-- Bill photos and voice notes go to Sarvam and aren't stored by this app. Names, items, claims and any UPI ID are kept in a local SQLite file.
-- Taxes and discounts are spread in proportion to what each person ate. A bill that taxes alcohol and food differently will be slightly off.
-- Run a single server process. Tables aren't built to be shared between several.
+```bash
+uv run uvicorn server.main:app --reload --reload-dir server
+```
+
+```bash
+npm --prefix web run dev
+```
+
+Open http://localhost:5173.
+
+Tests use their own `paisay_test` database:
+
+```bash
+./init.sh         # every check that doesn't need Sarvam
+./init.sh live    # also calls the real Sarvam: about 2 minutes and ₹6 of credit
+```
+
+## Deploy it
+
+Any host that runs a Dockerfile and keeps WebSockets open. Set `DATABASE_URL` (Postgres) and `SARVAM_API_KEY`. The container updates the database each time it starts. Run a single copy.

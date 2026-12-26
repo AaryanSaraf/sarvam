@@ -1,0 +1,64 @@
+import pytest
+
+from server.splits import replies
+from server.splits.draft import Draft, Extra, Item, Person
+from server.splits.sums import work_out
+
+
+def table(naan=None, dal=None, **fields):
+    return Draft(
+        people=[Person(id="me", name="Me"), Person(id="p2", name="Rahul")],
+        items=[
+            Item(id="i1", name="Naan", quantity=4, amount=200_00, had=naan or {}),
+            Item(id="i2", name="Dal", quantity=1, amount=100_00, had=dal or {}),
+        ],
+        **fields,
+    )
+
+
+def said(draft, problems=(), asked=False):
+    return replies.what_next(draft, work_out(draft), list(problems), asked)
+
+
+def test_it_starts_by_asking_who_was_there():
+    assert said(table()) == replies.START
+
+
+def test_it_asks_about_what_is_left():
+    assert said(table(naan={"me": 4})).text == "Who had the Dal?"
+    assert said(table(dal={"me": 1})).text == "Who had the 4 Naan?"
+    assert (
+        said(table(naan={"me": 3}, dal={"me": "1/2"})).text
+        == "Who had the other Naan and the rest of the Dal?"
+    )
+
+
+def test_too_many_comes_before_what_is_left():
+    assert said(table(naan={"me": 5})).topic == "over"
+
+
+def test_it_asks_about_paying_once():
+    full = {"naan": {"me": 4}, "dal": {"p2": 1}}
+    assert said(table(**full)).text == "Did you pay the full ₹300, or was there a discount, tip or cashback?"
+    assert said(table(**full), asked=True).text == "That's everything. Rahul ₹100 and you ₹200."
+    told = [Extra(id="x1", kind="tip", name="Tip", amount=30_00)]
+    assert said(table(**full, extras=told)).topic == "done"
+
+
+def test_problems_come_first():
+    assert said(table(), ["How much was the tip?"]).text == "How much was the tip?"
+
+
+@pytest.mark.parametrize(
+    "paise,text",
+    [
+        (0, "₹0"),
+        (99900, "₹999"),
+        (123450, "₹1,234.50"),
+        (15612500, "₹1,56,125"),
+        (-5005, "-₹50.05"),
+        (1234567800, "₹1,23,45,678"),
+    ],
+)
+def test_amounts(paise, text):
+    assert replies.rupees(paise) == text
