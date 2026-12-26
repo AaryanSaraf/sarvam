@@ -5,6 +5,7 @@ the draft and does the arithmetic. What doesn't fit becomes a question, never a 
 """
 
 import re
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
@@ -35,14 +36,22 @@ class Changes:
         self.draft = draft.model_copy(deep=True)
         self.problems: list[str] = []
         """In plain English."""
+        self._about: dict[str, str] = {}
+        """The id of the item a problem is about, if it's about one."""
         self.swept: set[str] = set()
         """Items that changed without being named, or that weren't named and so didn't change."""
         self._removed: set[str] = set()
         """Names of items just taken off the bill, which the same sentence will mention."""
 
-    def ask(self, problem: str) -> None:
+    def ask(self, problem: str, item: Item | None = None) -> None:
         if problem not in self.problems:
             self.problems.append(problem)
+        if item:
+            self._about[problem] = item.id
+
+    def forget(self, items: set[str]) -> None:
+        """Drops the questions about these, because who had them has been worked out again."""
+        self.problems = [problem for problem in self.problems if self._about.get(problem) not in items]
 
     # --- Who had what
 
@@ -52,14 +61,18 @@ class Changes:
         only: set[str] | None = None,
         named: set[str] | None = None,
         keep_others: bool = False,
+        swap_each: bool = False,
     ) -> None:
         """`only` limits it to who had some items, for when part of an earlier reply is redone.
 
         `named` is the items they named, when nothing else should change. `keep_others` is for "the
-        rest was mine", which leaves what others had alone.
+        rest was mine", which leaves what others had alone. `swap_each` reads "one each" as "one
+        between them", and the other way round.
         """
         allowed = only if only is not None else named
-        if only is None:
+        if only is not None:
+            self.forget(only)
+        else:
             for rename in reply.parts("rename", Rename):
                 self._rename(rename.old, rename.new)
             for name in reply.names("people"):
@@ -74,6 +87,7 @@ class Changes:
         for entry in reply.parts("had", Had):
             item = self._find_item(entry.item)
             if item and (allowed is None or item.id in allowed):
+                entry.each = bool(entry.each) != swap_each
                 by_item.setdefault(item.id, []).append(entry)
         everything_left = reply.names("everything_left")
         for item_id, entries in by_item.items():
@@ -82,6 +96,33 @@ class Changes:
             self.sweep(rest)
         if reply.missed:
             self.ask(MISSED)
+
+    def ask_each(self, reply: Reply, other: Draft, items: set[str]) -> None:
+        """ "One each" or "one between them"? Keeps what's the same both ways, and asks about the rest.
+
+        `other` is the split with the other meaning.
+        """
+        for entry in reply.parts("had", Had):
+            item, of = self._find_item(entry.item), _counts(entry)
+            people, number = self.seat_all(entry.people), getattr(entry, of) or "all"
+            if not item or item.id not in items or len(people) < 2 or _clean(number) in ("all", "rest"):
+                continue
+            names = ["you" if one.id == ME else one.name for one in self.draft.people if one.id in people]
+            what = {
+                "units": item.name,
+                "pieces": f"pieces of the {item.name}",
+                "share": f"of the {item.name}",
+            }
+            them = "you" if ME in people else "them"
+            self.ask(
+                f"Did {' and '.join(names)} have {number} {what[of]} each, or {number} between {them}?", item
+            )
+        swapped = {item.id: item for item in other.items}
+        for item in self.draft.items:
+            if item.id in items:
+                either = swapped[item.id]
+                item.had = {who: units for who, units in item.had.items() if either.had.get(who) == units}
+                item.pieces = {who: n for who, n in item.pieces.items() if either.pieces.get(who) == n}
 
     def _find_item(self, called: str) -> Item | None:
         """By id. The model sometimes writes the name it was shown instead."""
@@ -108,6 +149,7 @@ class Changes:
             left = item.quantity - sum(item.had.values(), Fraction(0))
             if left > 0 and item.id not in besides:
                 item.had |= {who: item.had.get(who, Fraction(0)) + left / len(people) for who in people}
+                item.pieces = {}  # they no longer say what everyone had
                 self.swept.add(item.id)
 
     def _give(self, item_id: str, entries: list[Had], keep_others: bool) -> None:
@@ -115,48 +157,69 @@ class Changes:
 
         A number belongs to the people named with it and leaves everyone else alone. "all"
         describes the whole item, so it replaces what was there. "rest" is what's left over,
-        and so is "all" with `keep_others`.
+        and so is "all" with `keep_others`. Pieces divide what the other numbers leave.
         """
         item = self._find_item(item_id)
         if not item:
             return
         counted: dict[str, Fraction] = {}
+        pieces: dict[str, Fraction] = {}
         sharing: dict[str, Fraction] = {}
         whole = False
-        for entry in entries:
-            people = self.seat_all(entry.people)
+        heard = [(entry, self.seat_all(entry.people)) for entry in entries]
+        times = Counter(who for _, people in heard for who in people)
+        for entry, people in heard:
             if not people:
                 continue
             parts = _ratio(entry.ratio, len(people))
             # "60 and 40 percent" of one plate can come as that ratio with "40%" for units, and "two for
             # him, one each for us" as 2:1:1 with "2"
             shared_out = len(set(parts)) > 1 and (item.quantity == 1 or sum(parts) == item.quantity)
+            of = "units" if shared_out else _counts(entry)
             try:
-                units = None if shared_out else _units(entry.units, item.quantity)
+                units = None if shared_out else _units(entry, item.quantity)
             except ValueError:
-                self.ask(f"How much of the {item.name} did {' and '.join(entry.people)} have?")
+                self.ask(f"How much of the {item.name} did {' and '.join(entry.people)} have?", item)
                 continue
             if units == 0:
                 for who in people:
                     _remove(item, who)
                 continue
             if units is None:
-                whole = whole or not (keep_others or _clean(entry.units or "all") == "rest")
+                whole = whole or not (keep_others or _clean(getattr(entry, of) or "all") == "rest")
                 sharing |= dict(zip(people, parts, strict=True))
                 continue
             # "Half and half" is half each, even when it's noted as a half between them
             each = entry.each or (units < 1 and units * len(people) == item.quantity)
-            for who, part in zip(people, parts, strict=True):
-                counted[who] = counted.get(who, Fraction(0)) + (units if each else units * part / sum(parts))
-        if not counted and not sharing:
+            said = {
+                who: units if each else units * part / sum(parts)
+                for who, part in zip(people, parts, strict=True)
+            }
+            noted_already = item.quantity == 1 and units < 1 and said.items() <= item.had.items()
+            if noted_already and any(times[who] > 1 for who in people):
+                continue  # the model repeats what's noted, and then gives one of them a new number
+            numbers = pieces if of == "pieces" else counted
+            for who, number in said.items():
+                numbers[who] = numbers.get(who, Fraction(0)) + number
+        named = {*counted, *pieces, *sharing}
+        if not named:
             return
 
-        # "Three quarters his, the rest mine" is about the whole order, however many plates it was
-        if not sharing and all(units < 1 for units in counted.values()) and sum(counted.values()) == 1:
-            counted = {who: units * item.quantity for who, units in counted.items()}
-
-        named = {*counted, *sharing}
         others = {} if whole else {who: units for who, units in item.had.items() if who not in named}
+        noted = {} if whole else {who: count for who, count in item.pieces.items() if who not in named}
+        if item.quantity == 1 and (pieces or noted or sum(counted.values()) > 1):
+            # Nobody had four of a single plate, so that's pieces of it, and so is a one next to it
+            pieces |= {who: count for who, count in counted.items() if count >= 1}
+            counted = {who: share for who, share in counted.items() if share < 1}
+        item.pieces = noted | pieces
+        if item.quantity > 1 and sum(item.pieces.values()) <= item.quantity:
+            counted |= item.pieces  # two pieces of four naan are two of them
+        elif item.pieces:
+            self._divide(item, counted, others, sharing)
+            return
+        if item.quantity == 1 and counted and sum(item.had.values(), Fraction(0)) == 1:
+            # The plate was all given out, so the others make room for a new number, or fill what it leaves
+            sharing, others = sharing or others, {}
         had = others | counted
         if sharing:
             left = item.quantity - sum(had.values(), Fraction(0))
@@ -166,17 +229,42 @@ class Changes:
                 # Joining a plate that was already shared out: a portion like the others had
                 left = sum(had.values(), Fraction(0)) / len(had) * len(sharing)
             elif left <= 0:
-                self.ask(f"All {item.quantity} of the {item.name} are taken already. Who had how many?")
+                self.ask(f"All {item.quantity} of the {item.name} are taken already. Who had how many?", item)
                 return
             for who, part in sharing.items():
                 had[who] = had.get(who, Fraction(0)) + left * part / sum(sharing.values())
         if not had:
             return
-        # One plate can't be had twice, so numbers on a single item are portions of it
         taken = sum(had.values(), Fraction(0))
-        if item.quantity == 1 and taken > 1:
+        if sharing and item.quantity == 1 and taken > 1:  # someone joined, so every portion gets smaller
             had = {who: units / taken for who, units in had.items()}
         item.had = had
+
+    def _divide(
+        self,
+        item: Item,
+        counted: dict[str, Fraction],
+        others: dict[str, Fraction],
+        sharing: dict[str, Fraction],
+    ) -> None:
+        """Works out units from pieces. The plate stays as it was until there are enough of them to do it."""
+        others = {who: units for who, units in others.items() if who not in item.pieces}
+        unsure = {*sharing} - {*counted, *item.pieces}
+        all_given_out = sum(item.had.values(), Fraction(0)) == item.quantity
+        if all_given_out:
+            unsure |= {*others}  # they only had what filled the plate, and that has just changed
+        fixed = others | counted
+        left = item.quantity - sum(fixed.values(), Fraction(0))
+        if left <= 0:
+            unsure |= {*fixed}
+        if unsure:
+            names = ["you" if one.id == ME else one.name for one in self.draft.people if one.id in unsure]
+            self.ask(f"How many pieces of the {item.name} did {' and '.join(names)} have?", item)
+        if unsure or (len(item.pieces) == 1 and not all_given_out):
+            item.had = item.had | counted
+            return
+        whole = sum(item.pieces.values())
+        item.had = fixed | {who: left * count / whole for who, count in item.pieces.items()}
 
     # --- People, by the names the model uses
 
@@ -303,8 +391,10 @@ class Changes:
 
     def add_bill(self, reply: Reply) -> None:
         before = self.draft.model_copy(deep=True)
+        money = {extra.id for extra in self.draft.extras}
         for fix in reply.parts("bill", BillFix):
-            self._fix_line(fix)
+            if fix.item not in money:  # the job for money hears about those too
+                self._fix_line(fix)
         follow_lines(before, self.draft)
         if reply.missed:
             self.ask(MISSED)
@@ -333,6 +423,7 @@ class Changes:
 
 def _remove(item: Item, who: str) -> None:
     """If they'd shared one plate, the others had their portion of it."""
+    item.pieces.pop(who, None)
     portion = item.had.pop(who, None)
     if portion and item.had and item.quantity == 1:
         had = sum(item.had.values(), Fraction(0))
@@ -355,17 +446,28 @@ def _is_everyone(name: str) -> bool:
     return _clean(name) in ("everyone", "all")
 
 
-def _units(said: str | None, quantity: int) -> Fraction | None:
-    """None for "all" and "rest". Raises ValueError for anything that isn't a usable number."""
-    text = (said or "all").strip()
+def _counts(entry: Had) -> str:
+    """What the number in it is a number of."""
+    return "pieces" if entry.pieces else "share" if entry.share else "units"
+
+
+def _units(entry: Had, quantity: int) -> Fraction | None:
+    """None for "all", "100%" and "rest". Raises ValueError for anything that isn't a usable number."""
+    of = _counts(entry)
+    text = getattr(entry, of) or "all"
     if _clean(text) in ("all", "rest"):
         return None
+    percent = text.endswith("%")
     try:
         units = sum((Fraction(part) for part in text.rstrip("% ").split()), Fraction(0))
     except ZeroDivisionError as error:
         raise ValueError(text) from error
-    if text.endswith("%"):
-        units = units * quantity / 100
+    if percent:
+        units /= 100
+    if percent or of == "share":
+        if units == 1:
+            return None
+        units *= quantity
     units = units.limit_denominator(1000)
     if not 0 <= units <= 9999:
         raise ValueError(text)

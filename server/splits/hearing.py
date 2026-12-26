@@ -19,9 +19,16 @@ class _Said(BaseModel):
 
 
 class Had(_Said):
+    """What some people had of an item. A number comes under the name of what it counts."""
+
     item: str
     people: list[str]
     units: str | None = "all"
+    """What the bill counts: "2" of 4 naan. Or no number: "all" or "rest"."""
+    pieces: str | None = None
+    """Pieces of a plate, when the bill only counts plates."""
+    share: str | None = None
+    """Part of the whole line, however many are on it: "1/2" or "60%"."""
     each: bool | None = False
     ratio: list[str | int | float] | None = None
 

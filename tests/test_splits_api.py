@@ -116,6 +116,17 @@ def test_edits_have_to_make_sense(client, split, had):
     assert answer.status_code == 422 and isinstance(answer.json()["detail"], str)
 
 
+def test_taking_someone_out_by_hand_takes_their_pieces_too(client, split):
+    split["draft"]["people"].append({"id": "p2", "name": "Rahul"})
+    split["draft"]["items"][1] |= {"had": {"me": "1/3", "p2": "2/3"}, "pieces": {"me": "2", "p2": "4"}}
+    split = put(client, split).json()
+    # The app takes them off the list and out of `had`, and sends the rest back as it was
+    del split["draft"]["people"][1]
+    split["draft"]["items"][1]["had"] = {"me": "1"}
+    after = put(client, split).json()
+    assert after["draft"]["items"][1]["pieces"] == {"me": "2"}
+
+
 def test_what_we_would_ask_next_follows_an_edit(client, split):
     split["draft"]["items"][0]["had"] = {"me": "2"}
     after = put(client, split).json()

@@ -33,6 +33,13 @@ def test_it_asks_about_what_is_left():
     )
 
 
+def test_it_asks_who_had_the_other_pieces_on_their_own():
+    """Asked about the 4 naan as well, "Rahul had 4" could be either."""
+    draft = table()
+    draft.items[1].pieces = {"me": 2}
+    assert said(draft).text == "Who had the other pieces of the Dal?"
+
+
 def test_too_many_comes_before_what_is_left():
     assert said(table(naan={"me": 5})).topic == "over"
 
@@ -43,6 +50,16 @@ def test_it_asks_about_paying_once():
     assert said(table(**full), asked=True).text == "That's everything. Rahul ₹100 and you ₹200."
     told = [Extra(id="x1", kind="tip", name="Tip", amount=30_00)]
     assert said(table(**full, extras=told)).topic == "done"
+
+
+def test_a_discount_that_is_more_than_someones_share_asks():
+    """Rs 150 off, only for me, when I had Rs 100 worth."""
+    mine = Extra(id="x1", kind="discount", name="Discount", amount=150_00, people=["me"])
+    draft = table(naan={"me": 2, "p2": 2}, dal={"p2": 1}, extras=[mine])
+    assert said(draft).text == (
+        "The ₹150 discount is more than you had to pay. How much was it, and who was it for?"
+    )
+    assert [person.amount for person in work_out(draft).people] == [0, 200_00]
 
 
 def test_problems_come_first():

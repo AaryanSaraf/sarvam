@@ -37,7 +37,14 @@ class Item(Part):
     amount: Money
     """Total for the line, not for one."""
     had: dict[Id, Units] = {}
-    """How many units each person had. Sharing one plate between three is 1/3 each."""
+    """How many of the bill's units each person had. Sharing one plate between three is 1/3 each."""
+    pieces: dict[Id, Units] = {}
+    """Pieces of a plate, as they were said. `had` is worked out from them, again with every new count."""
+
+    def as_said(self) -> dict[str, str]:
+        """For the models, which can match "4 pieces" to what they hear but not the 2/3 it comes to."""
+        pieces = {who: f"{count} piece{'s' * (count != 1)}" for who, count in self.pieces.items()}
+        return {who: str(units) for who, units in self.had.items()} | pieces
 
 
 class Extra(Part):
@@ -83,6 +90,9 @@ class Draft(Part):
         for named in [*(item.had for item in self.items), *(extra.people for extra in self.extras)]:
             if not people.issuperset(named):
                 raise ValueError("Someone in the split isn't in the list of people")
+        for item in self.items:
+            # The app doesn't know about pieces, so it leaves in those of someone it takes out
+            item.pieces = {who: count for who, count in item.pieces.items() if who in people}
         return self
 
 

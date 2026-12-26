@@ -23,7 +23,9 @@ people: names of people at the table who aren't listed yet, in full, in Latin le
 had: a list of who had an item.
   item: its id. Match dishes loosely: "biryani" is "CHKN DUM BIRYANI HF".
   people: names. "everyone" means the whole table.
-  units: how much of the item, counted the way the bill counts it: "2", "1/2", "50%". "all" when one person had it, or several shared it, and no number was said. "rest" for what others left of this item.
+  units: how many, counted the way the bill counts them: "2", or "1/2" for half of one. "all" when one person had it, or several shared it, and no number was said. "rest" for what others left of this item.
+  share: instead of units, how much of everything on that line: "60%", or "1/2" for half of them all.
+  pieces: instead of units, when the bill counts plates and they count pieces or slices: "3". A line already noted in pieces goes on in pieces.
   each: true when every one of these people had that many ("ek ek", "aadha aadha", "two each").
   ratio: only for unequal sharing, one number per person in order. Twice as much is ["2","1"].
 not_had: a list of item and people, for people who turn out not to have had it.
@@ -32,7 +34,7 @@ rename: a list of from and to, when a person's name is wrong.
 left: names of people who weren't there after all.
 question: one short, friendly question in their language and script, when a word they used fits several items or you can't tell who they mean. Leave that part out of had instead of guessing. Don't ask about things they haven't got to yet.
 
-Several people sharing one plate is one entry with "all", never "each". When someone joins a dish others shared, list all of them again with "all".
+Several people sharing is one entry, never "each": "all" for everything on that line, "1" for one of them. When someone joins a dish others shared, list all of them again with "all".
 Ignore prices, discounts and who paid. Someone else notes those."""
 
 _MONEY = f"""You listen to one person explaining a shared bill, and note as JSON what changed the price.
@@ -103,7 +105,9 @@ def describe(draft: Draft) -> str:
     names = {person.id: called(person) for person in draft.people}
     lines = ["Bill:"]
     for item in draft.items:
-        had = ", ".join(f"{names[who]} {units}" for who, units in item.had.items()) or "nobody yet"
+        had = ", ".join(f"{names[who]} {number}" for who, number in item.as_said().items()) or "nobody yet"
+        if item.pieces.keys() - item.had.keys():
+            had += ", the other pieces nobody yet"
         lines.append(
             f"{item.id} | {item.name} | quantity {item.quantity} | Rs {_rupees(item.amount)} | {had}"
         )
@@ -213,6 +217,28 @@ WHO = Job(
                     {"item": "i1", "people": ["Me"], "units": "1"},
                 ],
                 "question": "Which coffee did Neha have, the filter coffee or the cold coffee?",
+            },
+        ),
+        *_example(
+            "filter coffee ek Vikram ne pi, ek Neha aur maine mil ke pi. Momos ka teen chauthai Neha ka tha, baaki Vikram ka",
+            {
+                "people": ["Vikram", "Neha"],
+                "had": [
+                    {"item": "i3", "people": ["Vikram"], "units": "1"},
+                    {"item": "i3", "people": ["Neha", "Me"], "units": "1"},
+                    {"item": "i1", "people": ["Neha"], "share": "3/4"},
+                    {"item": "i1", "people": ["Vikram"], "units": "rest"},
+                ],
+            },
+        ),
+        *_example(
+            "Neha ate five pieces of the momos, and three were mine",
+            {
+                "people": ["Neha"],
+                "had": [
+                    {"item": "i1", "people": ["Neha"], "pieces": "5"},
+                    {"item": "i1", "people": ["Me"], "pieces": "3"},
+                ],
             },
         ),
         *_example(

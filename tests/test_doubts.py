@@ -2,6 +2,8 @@
 
 from fractions import Fraction
 
+import pytest
+
 from server.splits.confirm import differences, take_back
 from server.splits.draft import Draft, Extra, Item, Person
 from server.splits.understand import _groups, _said_in_full, _without_ids, find_doubts
@@ -25,6 +27,18 @@ def test_agreeing_is_fine():
 
 def test_a_change_to_a_dish_nobody_mentioned():
     assert doubts(table(p2=1), table(), mentioned=0.05, me=0.5, rahul=0.5) == (set(), {"i1"})
+
+
+def test_a_dish_they_did_not_name_stays_as_it_was_when_they_named_another():
+    """From "naan maine do khaye, un dono ne ek ek", Sarvam-105B also gave everyone a coke."""
+    before = table()
+    before.items.append(Item(id="i2", name="Coke", quantity=2, amount=100_00))
+    now = before.model_copy(deep=True)
+    now.items[0].had, now.items[1].had = {"me": Fraction(1)}, {"me": Fraction(1), "p2": Fraction(1)}
+    chance = {"i1": 0.97, "i1 me": 0.9, "i1 p2": 0.2, "i2": 0.5, "i2 me": 0.6, "i2 p2": 0.6, "i2 named": 0.03}
+    assert find_doubts(now, before, chance).not_mentioned == {"i2"}
+    # "That was mine" names nothing, so it can be about either
+    assert not find_doubts(now, before, chance | {"i1 named": 0.03}).not_mentioned
 
 
 def test_given_to_someone_who_did_not_have_it():
@@ -83,6 +97,14 @@ def test_taking_everything_back_leaves_only_who_had_what():
     assert after == before
 
 
+def test_taking_a_price_back_keeps_the_pieces():
+    before = table(me=1)
+    after = before.model_copy(deep=True)
+    after.items[0].amount, after.items[0].pieces = 250_00, {"me": 2}
+    take_back(after, before, {"i1"})
+    assert (after.items[0].amount, after.items[0].pieces) == (300_00, {"me": 2})
+
+
 def test_taking_one_part_back_keeps_the_rest_and_the_total_in_step():
     before, after = corrected()
     take_back(after, before, {"i1", "i3"})
@@ -124,16 +146,46 @@ def test_who_could_have_had_the_rest():
     assert ("p3", "p4") in groups and tuple(many) in groups
 
 
-def test_joining_a_shared_plate_is_even_when_that_fits_better():
+@pytest.mark.parametrize(("one_way", "other_way", "asks"), [(0.92, 0.93, True), (0.98, 0.04, False)])
+def test_one_each_or_one_between_them_is_asked_when_it_is_too_close_to_call(one_way, other_way, asks):
+    """The scores are Prism's for "ek naan Rahul aur Priya ne baant li, do maine khaye", and for "ek ek"."""
+    sure = {"i1": 0.98, "i1 me": 0.96, "i1 p2": 0.97}
+    chance = sure | {"i1 count": one_way, "i1 swapped": other_way}
+    found = find_doubts(table(me="1/2", p2="1/2"), table(), chance)
+    assert found.each_or_between == ({"i1"} if asks else set()) and not found.items
+
+
+def joined(had, **chance):
+    """Amit is new on a plate that Rahul and I shared."""
     before = Draft(
         people=[Person(id="me", name="Me"), Person(id="p2", name="Rahul"), Person(id="p3", name="Amit")],
         items=[Item(id="i1", name="Paneer", quantity=1, amount=300_00, had={"me": "1/2", "p2": "1/2"})],
     )
     now = before.model_copy(deep=True)
-    now.items[0].had = {"me": Fraction(1, 4), "p2": Fraction(1, 4), "p3": Fraction(1, 2)}
+    now.items[0].had = dict(zip(("me", "p2", "p3"), map(Fraction, had.split()), strict=True))
     everyone = {"i1": 0.7, "i1 me": 0.9, "i1 p2": 0.96, "i1 p3": 0.8}
-    assert find_doubts(now, before, everyone | {"i1 even": 0.2, "i1 uneven": 0.18}).items == {"i1"}
-    assert not find_doubts(now, before, everyone | {"i1 even": 0.1, "i1 uneven": 0.9}).items
+    return find_doubts(now, before, everyone | {f"i1 {name}": likely for name, likely in chance.items()})
+
+
+def test_joining_a_shared_plate_is_even_when_that_fits_better():
+    assert joined("1/4 1/4 1/2", number=0.04, even=0.2, count=0.18).items == {"i1"}
+    assert not joined("1/4 1/4 1/2", number=0.04, even=0.1, count=0.9).items
+
+
+def test_a_low_score_only_counts_if_a_number_was_said():
+    """Prism scores the right split of "oh and Amit shared the dal with us" 0.2."""
+    assert not joined("1/3 1/3 1/3", number=0.04, count=0.2).items
+    assert joined("1/3 1/3 1/3", number=0.97, count=0.04).miscounted == {"i1"}
+
+
+def test_a_wrong_number_is_doubted_even_if_it_was_about_the_whole_bill():
+    """ "I had half" sounds like that, and then changes to dishes nobody named are kept."""
+    thirds = {"me": "1/3", "p2": "1/3"}
+    before, now = table(**thirds), table(p2=1)
+    chance = {"i1": 0.12, "i1 me": 0.87, "i1 p2": 0.81, "i1 count": 0.04, "i1 number": 0.78}
+    assert find_doubts(now, before, chance, whole=True).miscounted == {"i1"}
+    assert find_doubts(now, before, chance | {"i1 count": 0.9}, whole=True).items == set()
+    assert find_doubts(now, before, chance).not_mentioned == {"i1"}
 
 
 def test_a_name_said_as_printed_is_not_unclear():

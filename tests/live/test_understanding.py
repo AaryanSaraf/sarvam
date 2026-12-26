@@ -20,6 +20,7 @@ def test_nine_in_ten_sentences_are_understood():
     for (said, *_), (faults, _) in zip(CASES, results, strict=True):
         if faults:
             missed += 1
+            said = said if isinstance(said, str) else ". ".join(said)
             print(f"{said[:90]}\n    " + "\n    ".join(faults))
     print(f"Understood {len(CASES) - missed} of {len(CASES)} sentences")
     assert missed <= len(CASES) // 10, f"{missed} of {len(CASES)} went wrong"

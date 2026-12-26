@@ -9,9 +9,9 @@ import re
 
 from server.sarvam.decide import decide
 from server.splits.changes import paise
-from server.splits.draft import Draft, Extra
+from server.splits.draft import Draft
 from server.splits.prompts import Turn
-from server.splits.replies import rupees
+from server.splits.replies import rupees, size
 from server.splits.sums import follow_lines
 
 
@@ -44,10 +44,11 @@ def _confirm_equal_parts(draft: Draft, before: Draft, turn: Turn) -> None:
         extra.equally = chance[id_] >= 0.93
 
 
-def amount_paid(turn: Turn) -> str | None:
+def amount_paid(turn: Turn, draft: Draft) -> str | None:
     """The number they said they paid. From "we paid 4300, there was an offer", 105B tends to work
-    out the offer and leave out the 4300."""
-    said = [number for number in re.findall(r"\d[\d,]*(?:\.\d+)?", turn.said) if paise(number)]
+    out the offer and leave out the 4300. A number already noted as a discount or tip isn't it."""
+    noted = {0, None, *(extra.amount for extra in draft.extras)}
+    said = [n for n in re.findall(r"\d[\d,]*(?:\.\d+)?", turn.said) if paise(n) not in noted]
     if not said:
         return None
     question = "Did the speaker say that {} was paid in the end?"
@@ -115,10 +116,6 @@ _A_KIND = {
 }
 
 
-def size(extra: Extra) -> str:
-    return rupees(extra.amount or 0) if extra.percent is None else f"{float(extra.percent):g}%"
-
-
 def take_back(draft: Draft, before: Draft, ids: set[str]) -> None:
     """Puts these parts back as they were. Who had what stays, unless the item itself goes."""
     for kind in ("items", "extras"):
@@ -128,7 +125,7 @@ def take_back(draft: Draft, before: Draft, ids: set[str]) -> None:
         for part_id in dict.fromkeys([*was, *now]):
             part = now.get(part_id)
             if part_id in ids:
-                had = {"had": part.had} if kind == "items" and part else {}
+                had = {"had": part.had, "pieces": part.pieces} if kind == "items" and part else {}
                 part = was[part_id].model_copy(update=had, deep=True) if part_id in was else None
             if part:
                 kept.append(part)

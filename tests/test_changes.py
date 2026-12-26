@@ -5,6 +5,7 @@ import pytest
 from server.splits.changes import Changes, paise
 from server.splits.draft import Draft, Extra, Item, Person
 from server.splits.hearing import Reply
+from server.splits.sums import work_out
 
 HALF, THIRD = Fraction(1, 2), Fraction(1, 3)
 
@@ -68,14 +69,149 @@ def test_sharing_one_plate(entries, want):
         ([{"people": ["Rahul", "Me", "Priya"], "units": "2", "ratio": [2, 1, 1]}], [2, 1, 1]),
         ([{"people": ["Rahul", "Me", "Priya"], "units": "all", "ratio": [2, 1, 1]}], [2, 1, 1]),
         # "Mostly Rahul, like three quarters, and I had the rest"
-        ([{"people": ["Rahul"], "units": "3/4"}, {"people": ["Me"], "units": "1/4"}], [3, 1]),
+        ([{"people": ["Rahul"], "share": "3/4"}, {"people": ["Me"], "units": "rest"}], [3, 1]),
+        ([{"people": ["Rahul", "Me"], "share": "1/2", "each": True}], [2, 2]),
         # Half a naan is just that
         ([{"people": ["Rahul"], "units": "1/2"}], [HALF]),
+        ([{"people": ["Rahul"], "pieces": "2", "share": "1/2"}], [2]),
     ],
 )
 def test_sharing_four_of_something(entries, want):
     found = had(who(table(), had=[{"item": "i2", **entry} for entry in entries]), "i2")
     assert found == dict(zip(("Rahul", "Me", "Priya"), want, strict=False))
+
+
+@pytest.mark.parametrize(("each", "expected"), [(False, 1), (True, HALF)])
+def test_one_each_and_one_between_them_can_be_swapped(each, expected):
+    """Sarvam-105B mixes them up, so when Prism doubts one of them we try the other."""
+    changes = Changes(table())
+    entry = {"item": "i2", "people": ["Me", "Rahul"], "units": "1", "each": each}
+    changes.add_who(Reply({"had": [entry]}), swap_each=True)
+    assert had(changes, "i2") == {"Me": expected, "Rahul": expected}
+
+
+@pytest.mark.parametrize(
+    ("item", "number", "question"),
+    [
+        ("i2", {"units": "1"}, "Did you and Rahul have 1 Naan each, or 1 between you?"),
+        ("i1", {"pieces": "2"}, "Did you and Rahul have 2 pieces of the Paneer each, or 2 between you?"),
+    ],
+)
+def test_it_asks_whether_that_was_each_or_between_them(item, number, question):
+    reply = Reply({"had": [{"item": item, "people": ["Me", "Rahul"]} | number]})
+    changes, other = Changes(table()), Changes(table())
+    changes.add_who(reply)
+    other.add_who(reply, swap_each=True)
+    changes.ask_each(reply, other.draft, {item})
+    assert changes.problems == [question]
+
+
+def test_what_is_the_same_either_way_is_kept():
+    """ "Rahul and Priya split one naan, I had two" """
+    mine = {"item": "i2", "people": ["Me"], "units": "2"}
+    reply = Reply({"had": [mine, {"item": "i2", "people": ["Rahul", "Priya"], "units": "1"}]})
+    changes, other = Changes(table()), Changes(table())
+    changes.add_who(reply)
+    other.add_who(reply, swap_each=True)
+    changes.ask_each(reply, other.draft, {"i2"})
+    assert had(changes, "i2") == {"Me": 2}
+    assert changes.problems == ["Did Rahul and Priya have 1 Naan each, or 1 between them?"]
+
+
+def test_sharing_one_of_four_leaves_three():
+    """ "Rahul and I shared one" is about one naan, not all of them."""
+    changes = who(table(), had=[{"item": "i2", "people": ["Rahul", "Me"], "units": "1"}])
+    assert had(changes, "i2") == {"Rahul": HALF, "Me": HALF}
+    assert work_out(changes.draft).items[1].left == 3
+
+
+def test_pieces_of_a_plate_add_up_from_one_sentence_to_the_next():
+    """ "I had 2 pieces", then "Rahul had 4"."""
+    first = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
+    saved = Draft.model_validate(first.draft.model_dump(mode="json"))
+    second = who(saved, had=[{"item": "i1", "people": ["Rahul"], "units": "4"}])
+    assert had(second, "i1") == {"Me": THIRD, "Rahul": 2 * THIRD}
+
+
+@pytest.mark.parametrize(
+    "before,entries,question",
+    [
+        (
+            {},
+            [{"people": ["Me"], "pieces": "2"}, {"people": ["Rahul"], "units": "rest"}],
+            "How many pieces of the Paneer did Rahul have?",
+        ),
+        (
+            {"me": THIRD, "p2": THIRD, "p3": THIRD},
+            [{"people": ["Me"], "pieces": "2"}],
+            "How many pieces of the Paneer did Rahul and Priya have?",
+        ),
+    ],
+)
+def test_pieces_that_do_not_say_how_many_there_were_ask(before, entries, question):
+    changes = who(table(i1=before), had=[{"item": "i1", **entry} for entry in entries])
+    assert changes.problems == [question]
+
+
+def test_two_pieces_are_not_the_whole_plate():
+    changes = who(table(), had=[{"item": "i1", "people": ["Me"], "pieces": "2"}])
+    assert had(changes, "i1") == {} and not changes.problems
+
+
+def test_a_new_share_of_a_shared_plate_is_exact_and_the_others_split_the_rest():
+    """All three shared it, then "I had half"."""
+    shared = table(i1={"me": THIRD, "p2": THIRD, "p3": THIRD})
+    changes = who(shared, had=[{"item": "i1", "people": ["Me"], "share": "1/2"}])
+    assert had(changes, "i1") == {"Me": HALF, "Rahul": Fraction(1, 4), "Priya": Fraction(1, 4)}
+
+
+def test_a_new_share_of_a_plate_counted_in_pieces_leaves_the_rest_to_the_others():
+    """ "I had 2 pieces", "Rahul had 4", then "I had half"."""
+    changes = who(
+        table(),
+        had=[
+            {"item": "i1", "people": ["Me"], "pieces": "2"},
+            {"item": "i1", "people": ["Rahul"], "pieces": "4"},
+        ],
+    )
+    changes.add_who(Reply({"had": [{"item": "i1", "people": ["Me"], "share": "1/2"}]}))
+    assert had(changes, "i1") == {"Me": HALF, "Rahul": HALF} and changes.problems == []
+
+
+@pytest.mark.parametrize("share", ["100%", "1"])
+def test_all_of_a_plate_counted_in_pieces_is_not_one_piece(share):
+    changes = who(table(), had=[{"item": "i1", "people": ["Me", "Rahul"], "pieces": "3", "each": True}])
+    changes.add_who(Reply({"had": [{"item": "i1", "people": ["Rahul"], "share": share}]}))
+    assert had(changes, "i1") == {"Rahul": 1} and changes.problems == []
+
+
+def test_a_share_repeated_from_the_notes_is_not_a_new_number():
+    """What Sarvam-105B wrote for "Priya only had a quarter", with a third each noted."""
+    shared = table(i1={"me": THIRD, "p2": THIRD, "p3": THIRD})
+    again = {"item": "i1", "people": ["Me", "Rahul", "Priya"], "share": "1/3"}
+    changes = who(shared, had=[again, {"item": "i1", "people": ["Priya"], "share": "1/4"}])
+    assert had(changes, "i1") == {"Priya": Fraction(1, 4), "Me": Fraction(3, 8), "Rahul": Fraction(3, 8)}
+
+
+def test_a_share_said_again_still_counts():
+    """ "I had half and Rahul had a quarter" leaves a quarter, even if half each was noted."""
+    entries = [
+        {"item": "i1", "people": ["Me"], "share": "1/2"},
+        {"item": "i1", "people": ["Rahul"], "share": "1/4"},
+    ]
+    changes = who(table(i1={"me": HALF, "p2": HALF}), had=entries)
+    assert had(changes, "i1") == {"Me": HALF, "Rahul": Fraction(1, 4)}
+
+
+def test_shares_that_add_up_to_more_than_a_plate_stay_as_said():
+    """What to do about it is a question. See test_too_many_comes_before_what_is_left."""
+    both = [
+        {"item": "i1", "people": ["Rahul"], "share": "60%"},
+        {"item": "i1", "people": ["Me"], "share": "1/2"},
+    ]
+    changes = who(table(), had=both)
+    assert had(changes, "i1") == {"Rahul": Fraction(3, 5), "Me": HALF}
+    assert work_out(changes.draft).items[0].over == Fraction(1, 10)
 
 
 def test_counts_leave_other_people_alone():
@@ -132,6 +268,14 @@ def test_redoing_one_item_does_not_redo_the_names():
     }
     changes.add_who(Reply(again), only={"i1"})
     assert had(changes, "i1") == {"Rohit": 1} and not changes.problems
+
+
+def test_a_question_goes_once_the_item_is_heard_again():
+    mine = {"item": "i1", "people": ["Me"], "pieces": "2"}
+    changes = who(table(), had=[mine, {"item": "i1", "people": ["Rahul"], "units": "rest"}])
+    assert changes.problems == ["How many pieces of the Paneer did Rahul have?"]
+    changes.add_who(Reply({"had": [mine, {"item": "i1", "people": ["Rahul"], "pieces": "4"}]}), only={"i1"})
+    assert had(changes, "i1") == {"Me": THIRD, "Rahul": 2 * THIRD} and changes.problems == []
 
 
 def test_new_people_get_a_seat_once():
@@ -248,6 +392,14 @@ def test_correcting_the_bill_moves_its_total():
     assert changes.draft.total == 120_00
 
 
+def test_a_bill_correction_about_a_discount_is_left_to_the_money_job():
+    """What Sarvam-105B wrote for "actually there was no discount", which both jobs hear."""
+    draft = money(table(), money=[{"kind": "discount", "amount": "100"}]).draft
+    changes = Changes(draft)
+    changes.add_bill(Reply({"bill": [{"item": "x1", "remove": True}]}))
+    assert changes.draft == draft and changes.problems == []
+
+
 def test_a_dish_taken_off_the_bill_is_not_asked_about():
     changes = Changes(table())
     changes.add_bill(Reply({"bill": [{"item": "i2", "remove": True}]}))
@@ -261,6 +413,14 @@ def test_an_item_in_question_is_not_part_of_the_rest():
     changes.sweep(["me"], besides={"i1"})
     assert had(changes, "i1") == {}
     assert had(changes, "i2") == {"Me": 4}
+
+
+def test_the_rest_adds_to_what_was_counted_in_pieces():
+    """ "I had two pieces of the naan", "the rest was mine too", then "Rahul had one"."""
+    changes = who(table(), had=[{"item": "i2", "people": ["Me"], "pieces": "2"}])
+    changes.sweep(["me"])
+    changes.add_who(Reply({"had": [{"item": "i2", "people": ["Rahul"], "units": "1"}]}))
+    assert had(changes, "i2") == {"Me": 4, "Rahul": 1}
 
 
 def test_the_rest_was_mine_only_changes_items_that_were_named():

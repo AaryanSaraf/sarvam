@@ -6,6 +6,8 @@ from fractions import Fraction
 from server.sarvam import SarvamProblem
 from server.splits.draft import ME, Draft, Extra, Item, Person
 from server.splits.prompts import Turn
+from server.splits.replies import what_next
+from server.splits.sums import work_out
 from server.splits.understand import understand
 
 START = "Who was there, and who had what?"
@@ -42,9 +44,11 @@ def table(people="", extras=(), **had) -> Draft:
 
 
 CASHBACK = Extra(id="x2", kind="cashback", name="Cashback", amount=50_00)
+MINE = Extra(id="x2", kind="discount", name="Discount", amount=500_00, people=[ME])
+TOO_MUCH = "The ₹500 discount is more than you had to pay. How much was it, and who was it for?"
 
 # said, the split before, what was asked, and what should be true after. "asks" means it should
-# come back with a question.
+# come back with a question. Several sentences are said one after the other, and count as one case.
 CASES = [
     (
         "हम चार लोग थे, मैं, Rahul, Priya और Amit. Paneer tikka सबने share किया. Biryani Rahul की थी, dal मैंने और Priya ने आधी आधी खाई. "
@@ -294,6 +298,41 @@ CASES = [
     ("teen coke the, ek ek sabne li", table("Rahul Priya"), START, dict(coke="Me 1, Rahul 1, Priya 1")),
     ("maine sirf ek naan khayi", table("Rahul Priya"), START, dict(naan="Me 1")),
     ("we all shared the naan", table("Rahul"), START, dict(naan="Me 2, Rahul 2")),
+    # What a number is a number of: things on the bill, pieces of a plate, or part of the whole line
+    ("Rahul and I shared one", table("Rahul"), "Who had the 4 Butter Naan?", dict(naan="Me 1/2, Rahul 1/2")),
+    (
+        ("I had 2 pieces", "Rahul had 4"),
+        table(
+            "Rahul",
+            biryani="Rahul 1",
+            dal="Me 1",
+            naan="Me 2, Rahul 2",
+            coke="Me 3",
+            soda="Me 1",
+            jamun="Rahul 2",
+        ),
+        "Who had the Paneer Tikka?",
+        dict(paneer="Me 1/3, Rahul 2/3"),
+    ),
+    (
+        "I had half the paneer",
+        table("Rahul Priya", paneer="Me 1/3, Rahul 1/3, Priya 1/3"),
+        "Who had the Dal Makhani?",
+        dict(paneer="Me 1/2, Rahul 1/4, Priya 1/4"),
+    ),
+    # Answers that only make sense with the question
+    (
+        "no, it was for me and Rahul",
+        table("Rahul Priya", extras=[MINE], soda="Me 1"),
+        TOO_MUCH,
+        dict(money=["discount 500 Me Rahul"]),
+    ),
+    (
+        "sorry, it was 50",
+        table("Rahul", extras=[MINE], soda="Me 1"),
+        TOO_MUCH,
+        dict(money=["discount 50 Me"]),
+    ),
     # Pointing back to the sentence before
     (
         "aur coke bhi teeno usi ke the",
@@ -426,7 +465,11 @@ def wrong(case) -> tuple[list[str], float]:
     said, before, asked, want = case
     started = time.monotonic()
     try:
-        heard = understand(before, Turn(asked, said, want.get("earlier", "")), "en-IN")
+        draft, earlier = before, want.get("earlier", "")
+        for sentence in said if isinstance(said, tuple) else (said,):
+            heard = understand(draft, Turn(asked, sentence, earlier), "en-IN")
+            draft, earlier = heard.changes.draft, sentence
+            asked = heard.question or what_next(draft, work_out(draft), heard.changes.problems, False).text
     except SarvamProblem as problem:
         return [str(problem)], time.monotonic() - started
     took = time.monotonic() - started

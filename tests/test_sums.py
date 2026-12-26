@@ -72,6 +72,24 @@ def test_cashback_for_one_person_is_only_theirs():
     assert owed(draft) == {"a": 50_00, "b": 100_00}
 
 
+def test_money_off_for_someone_waits_until_they_have_enough():
+    """ "60 back, only mine" can be said before what I had."""
+    mine = extra("cashback", amount=60_00, people=["a"])
+    draft = Draft(people=people("a", "b"), items=[item(200_00, {"b": 1}, quantity=2)], extras=[mine])
+    sums = work_out(draft)
+    assert (owed(draft), sums.unassigned) == ({"a": 0, "b": 100_00}, 40_00)
+    assert sums.extras[0].too_much_for == []
+
+
+def test_money_off_can_be_everything_someone_had_to_pay():
+    """A third of Rs 100 is Rs 33.34 for one of them."""
+    draft = Draft(people=people("a", "b", "c"), items=[item(100_00, dict.fromkeys("abc", Fraction(1, 3)))])
+    unlucky = next(who for who, amount in owed(draft).items() if amount == 33_34)
+    draft.extras = [extra("discount", amount=33_34, people=[unlucky])]
+    assert owed(draft)[unlucky] == 0
+    assert work_out(draft).extras[0].too_much_for == []
+
+
 def test_an_equal_tip_ignores_what_each_person_had():
     draft = Draft(
         people=people("a", "b"),
@@ -155,3 +173,34 @@ def test_every_line_and_every_person_add_up(seed):
     given = work_out(Draft(people=people(*names), items=items))
     for person in given.people:
         assert abs(person.amount - exact[person.id]) < 2
+
+
+def test_nobody_ever_goes_below_zero():
+    """Tiny amounts, so that every paisa of rounding shows."""
+    for seed in range(600):
+        pick = random.Random(seed)
+        names = [f"p{n}" for n in range(pick.randint(1, 6))]
+        items = []
+        for number in range(pick.randint(1, 5)):
+            some = pick.sample(names, pick.randint(0, len(names)))
+            had = {who: Fraction(pick.randint(1, 5), pick.randint(1, 5)) for who in some}
+            items.append(item(pick.randint(0, 300), had, pick.randint(1, 3), number))
+        kinds = pick.choices(["charge", "discount", "discount", "tip", "cashback"], k=pick.randint(0, 4))
+        extras = [
+            extra(
+                kind,
+                number,
+                amount=pick.randint(0, 300),
+                equally=pick.random() < 0.3,
+                people=pick.sample(names, pick.randint(0, len(names))),
+                printed=number == 0,
+            )
+            for number, kind in enumerate(kinds)
+        ]
+        paid = pick.choice([None, 0, pick.randint(0, 900)])
+        sums = work_out(Draft(people=people(*names), items=items, extras=extras, paid=paid))
+        amounts = [person.amount for person in sums.people] + [sums.unassigned]
+        assert min(amounts) >= 0, seed
+        assert sum(amounts) == sums.total, seed
+        if paid is not None and not {"tip", "cashback"} & {*kinds[1:]}:
+            assert sums.total == paid, seed

@@ -12,7 +12,7 @@ from typing import Literal
 
 from server.sarvam import SarvamProblem
 from server.sarvam.chat import ask
-from server.splits.draft import ME, Draft
+from server.splits.draft import ME, Draft, Extra, Item
 from server.splits.sums import Sums
 
 LANGUAGES = {
@@ -52,12 +52,18 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked_about_paying:
             return Next(
                 "over", f"The bill has {line.quantity} {line.name}, but that makes {given}. Who had how many?"
             )
-    left = [
-        _what_is_left(names[item.id].name, names[item.id].quantity, item.left)
-        for item in sums.items
-        if item.left
-    ]
-    if left and not any(item.had for item in draft.items):
+    called = {person.id: "you" if person.id == ME else person.name for person in draft.people}
+    extras = {extra.id: extra for extra in draft.extras}
+    for extra in sums.extras:
+        if extra.too_much_for:
+            line, who = extras[extra.id], _and([called[person] for person in extra.too_much_for])
+            too_much = f"The {size(line)} {line.kind} is more than {who} had to pay."
+            return Next("over", f"{too_much} How much was it, and who was it for?")
+    unfinished = [item for item in sums.items if item.left]
+    # "Rahul had 4" is only clear when nothing else is being asked about
+    in_pieces = [item for item in unfinished if names[item.id].pieces.keys() - names[item.id].had.keys()]
+    left = [_what_is_left(names[item.id], item.left) for item in in_pieces[:1] or unfinished]
+    if left and not any(item.had or item.pieces for item in draft.items):
         return START
     if left:
         more = len(left) - 3
@@ -70,18 +76,19 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked_about_paying:
         )
     if len(sums.people) > 6:
         return Next("done", f"That's everything, split between {len(sums.people)} people.")
-    called = {person.id: "you" if person.id == ME else person.name for person in draft.people}
     others_first = sorted(sums.people, key=lambda person: person.id == ME)
     owed = _and([f"{called[person.id]} {rupees(person.amount)}" for person in others_first])
     return Next("done", f"That's everything. {owed[0].upper()}{owed[1:]}.")
 
 
-def _what_is_left(name: str, quantity: int, left: Fraction) -> str:
-    if left == quantity:
-        return f"the {name}" if quantity == 1 else f"the {quantity} {name}"
+def _what_is_left(item: Item, left: Fraction) -> str:
+    if item.pieces.keys() - item.had.keys():  # not enough of them yet to say what part each had
+        return f"the other pieces of the {item.name}"
+    if left == item.quantity:
+        return f"the {item.name}" if left == 1 else f"the {left} {item.name}"
     if left.denominator > 1:
-        return f"the rest of the {name}"
-    return f"the other {'' if left == 1 else f'{left} '}{name}"
+        return f"the rest of the {item.name}"
+    return f"the other {'' if left == 1 else f'{left} '}{item.name}"
 
 
 def _amount(units: Fraction) -> str:
@@ -90,6 +97,10 @@ def _amount(units: Fraction) -> str:
 
 def _and(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def size(extra: Extra) -> str:
+    return rupees(extra.amount or 0) if extra.percent is None else f"{float(extra.percent):g}%"
 
 
 def rupees(paise: int) -> str:

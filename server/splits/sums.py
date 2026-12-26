@@ -42,6 +42,8 @@ class ExtraSum(BaseModel):
     id: str
     amount: int
     """With its sign: negative takes money off."""
+    too_much_for: list[str] = []
+    """People it would have taken below zero. What they couldn't take isn't in the amount."""
 
 
 class Sums(BaseModel):
@@ -76,15 +78,40 @@ class _Ledger:
         for who, weight in weights.items():
             exact = amount * weight / whole
             self.exact[who] += exact
-            parts[who] = floor(exact)
-        # The paise lost to rounding go to whoever is furthest behind over the whole bill
-        behind = sorted(parts, key=lambda who: self.given[who] + parts[who] - self.exact[who])
-        for who in behind[: amount - sum(parts.values())]:
-            parts[who] += 1
+            parts[who] = max(int(exact), -self.given[who])
+
+        def ahead(who: Who) -> Fraction:
+            return self.given[who] + parts.get(who, 0) - self.exact[who]
+
+        # The paise lost to rounding go to whoever is furthest behind over the whole bill. When money
+        # comes off, they come from whoever is furthest ahead and still has some. Now and then that's
+        # nobody on this line, and then it's someone else.
+        while lost := amount - sum(parts.values()):
+            if lost > 0:
+                parts[min(parts, key=ahead)] += 1
+            else:
+                left = {who: given + parts.get(who, 0) for who, given in self.given.items()}
+                who = max((who for who in left if left[who] > 0), key=lambda who: (who in parts, ahead(who)))
+                parts[who] = parts.get(who, 0) - 1
         for who, part in parts.items():
             self.given[who] += part
             self.lines[who].append(Line(id=line_id, amount=part))
         self.total += amount
+
+    def take(self, line_id: str, amount: int, weights: Weights) -> list[str]:
+        """Takes money off, but nobody goes below zero.
+
+        What someone can't take waits on what nobody has been given yet, because that may turn out to be
+        theirs. If there isn't enough of that either, this returns who it was too much for.
+        """
+        whole = sum(weights.values())
+        wanted = {who: amount * weight / whole for who, weight in weights.items() if weight > 0}
+        parts = {who: min(part, max(self.exact[who], self.given[who])) for who, part in wanted.items()}
+        short = [who for who in parts if who and parts[who] < wanted[who]]
+        missing, unclaimed = amount - sum(parts.values()), self.exact[NOBODY] - parts.get(NOBODY, 0)
+        parts[NOBODY] = parts.get(NOBODY, 0) + min(missing, unclaimed)
+        self.share(line_id, -min(floor(sum(parts.values())), self.total), parts)
+        return short if missing > unclaimed else []
 
 
 def work_out(draft: Draft) -> Sums:
@@ -110,14 +137,21 @@ def work_out(draft: Draft) -> Sums:
     extras = []
 
     def add(extra: Extra, base: int) -> None:
-        amount = _signed(extra, base, ledger.total)
-        ledger.share(extra.id, amount, weights(extra.equally, extra.people))
-        extras.append(ExtraSum(id=extra.id, amount=amount))
+        amount, shares = _size(extra, base), weights(extra.equally, extra.people)
+        before, too_much_for = ledger.total, []
+        if extra.kind in ("discount", "cashback"):
+            too_much_for = ledger.take(extra.id, amount, shares)
+        else:
+            ledger.share(extra.id, amount, shares)
+        extras.append(ExtraSum(id=extra.id, amount=ledger.total - before, too_much_for=too_much_for))
 
     def reach(line_id: str, target: int | None) -> None:
         if target is not None and target != ledger.total:
-            gap = target - ledger.total
-            ledger.share(line_id, gap, weights(False, []))
+            gap, shares = target - ledger.total, weights(False, [])
+            whole = sum(shares.values())
+            if any(ledger.exact[who] + gap * weight / whole < 0 for who, weight in shares.items()):
+                shares = dict(ledger.exact)  # some had money off already, so by what each still has to pay
+            ledger.share(line_id, gap, shares)
             extras.append(ExtraSum(id=line_id, amount=gap))
 
     # In the order the money moves: the printed bill, what came off or went on before
@@ -166,13 +200,8 @@ def follow_lines(before: Draft, after: Draft) -> None:
     after.total = min(max(work_out(after).lines_total, 0), MOST_MONEY)
 
 
-def _signed(extra: Extra, base: int, running: int) -> int:
+def _size(extra: Extra, base: int) -> int:
     if extra.percent is None:
-        amount = extra.amount or 0
-    else:
-        amount = round(base * extra.percent / 100)
-        if extra.up_to is not None:
-            amount = min(amount, extra.up_to)
-    if extra.kind in ("discount", "cashback"):
-        return -min(amount, running)  # nothing can take off more than there is
-    return amount
+        return extra.amount or 0
+    amount = round(base * extra.percent / 100)
+    return amount if extra.up_to is None else min(amount, extra.up_to)
