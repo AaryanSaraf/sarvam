@@ -64,8 +64,20 @@ class Talk(BaseModel):
     changed: list[str] = []
     """Ids of the items, people and extras that the reply is about."""
     asked_about_paying: bool = False
+    asked_who_paid: bool = False
     asked_too_much: list[str] = []
     """Money off that was more than someone's share, and that we've asked about."""
+
+    @property
+    def asked(self) -> replies.Asked:
+        return replies.Asked(self.asked_about_paying, self.asked_who_paid, self.asked_too_much)
+
+    def has_asked(self, question: replies.Next) -> None:
+        """They've heard this and answered, so what's only asked once isn't asked again."""
+        self.asked_about_paying |= question.topic == "paid"
+        self.asked_who_paid |= question.topic == "payer"
+        if question.too_much:
+            self.asked_too_much = [*self.asked_too_much, question.too_much]
 
 
 class View(BaseModel):
@@ -76,7 +88,7 @@ class View(BaseModel):
     draft: Draft
     sums: Sums
     talk: Talk
-    next: str
+    next: replies.Next
     """What we'd ask next, in English. For when the reply is out of date after a change by hand."""
     can_undo: bool
 
@@ -92,7 +104,7 @@ def view(split: Split) -> View:
         draft=draft,
         sums=sums,
         talk=talk,
-        next=replies.what_next(draft, sums, [], talk.asked_about_paying, talk.asked_too_much).text,
+        next=replies.what_next(draft, sums, [], talk.asked),
         can_undo=bool(split.undo),
     )
 
@@ -175,11 +187,17 @@ def _read(split_id: uuid.UUID, file: bytes, kind: str) -> None:
         with Session(engine) as db:
             split = db.get(Split, split_id, with_for_update=True)
             if split:
-                split.stage, split.version = "check", split.version + 1
+                split.stage, split.version = stage_after_reading(draft), split.version + 1
                 split.draft, split.talk = draft.model_dump(mode="json"), {"problem": problem}
                 db.commit()
     finally:
         reading.discard(split_id)
+
+
+def stage_after_reading(draft: Draft) -> Stage:
+    """Lines that add up to the printed total were read right, so there's nothing to check."""
+    adds_up = draft.items and draft.total is not None and work_out(draft).lines_total == draft.total
+    return "split" if adds_up else "check"
 
 
 class Earlier(BaseModel):
@@ -238,7 +256,7 @@ def edit(split_id: uuid.UUID, body: Edit, user: CurrentUser, db: Db) -> View:
     last = Talk.model_validate(split.talk.get("last", {}))
     follow_lines(Draft.model_validate(split.draft), body.draft)
     # What we said last may not be true any more
-    asked = last.model_dump(include={"language", "asked_about_paying", "asked_too_much"})
+    asked = last.model_dump(include={"language", "asked_about_paying", "asked_who_paid", "asked_too_much"})
     change(split, body.draft, Talk(**asked))
     if split.stage != body.stage:
         split.stage, split.undo = body.stage, []  # undo stays on the screen they're looking at
@@ -278,23 +296,20 @@ def say(split_id: uuid.UUID, body: Said, user: CurrentUser, db: Db) -> View:
     version, before = split.version, Draft.model_validate(split.draft)
     older = Draft.model_validate(split.undo[-1]) if split.undo else None
     last = Talk.model_validate(split.talk.get("last", {}))
-    coming = replies.what_next(before, work_out(before), [], last.asked_about_paying, last.asked_too_much)
-    asked = last.reply or coming.text
-    was_about_paying = (last.topic if last.reply else coming.topic) == "paid"
+    if last.reply:
+        question = replies.Next(last.topic or "unclear", last.reply)
+    else:  # after a change by hand, it's on the screen instead
+        question = replies.what_next(before, work_out(before), [], last.asked)
+    was_about_paying = question.topic in ("paid", "payer")
     db.commit()  # gives the connection back while the models think
 
-    heard = understand(before, Turn(asked, body.text, last.heard), last.language)
+    heard = understand(before, Turn(question.text, body.text, last.heard), last.language)
     undoing = heard.undo and older is not None
     draft = older if undoing else heard.changes.draft
     changed = _changed(before, draft)
-    talk = Talk(heard=body.text, language=heard.language, changed=changed)
-    talk.asked_about_paying = last.asked_about_paying or was_about_paying
-    talk.asked_too_much = last.asked_too_much
-    if not last.reply and coming.too_much:  # after a change by hand, it's on the screen instead
-        talk.asked_too_much = [*talk.asked_too_much, coming.too_much]
-    coming = replies.what_next(
-        draft, work_out(draft), heard.changes.problems, talk.asked_about_paying, talk.asked_too_much
-    )
+    talk = last.model_copy(update={"heard": body.text, "language": heard.language, "changed": changed})
+    talk.has_asked(question)
+    coming = replies.what_next(draft, work_out(draft), heard.changes.problems, talk.asked)
     if heard.question:
         talk.topic, talk.reply = "unclear", heard.question
     else:
@@ -323,7 +338,8 @@ def say(split_id: uuid.UUID, body: Said, user: CurrentUser, db: Db) -> View:
 def _changed(before: Draft, after: Draft) -> list[str]:
     was = {part.id: part for part in (*before.people, *before.items, *before.extras)}
     now = [part.id for part in (*after.people, *after.items, *after.extras) if was.get(part.id) != part]
-    return now + (["paidgap"] if before.paid != after.paid else [])
+    now += ["paidgap"] if before.paid != after.paid else []
+    return now + (["payer"] if before.paid_by != after.paid_by else [])
 
 
 @router.get("/{split_id}/reply.mp3")

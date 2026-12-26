@@ -30,28 +30,33 @@ LANGUAGES = {
     "od-IN": "Odia",
 }
 
-Topic = Literal["unclear", "start", "over", "left", "paid", "done"]
+Topic = Literal["unclear", "start", "over", "left", "paid", "payer", "done"]
 
 
 @dataclass(frozen=True)
 class Next:
     topic: Topic
     text: str
+    about: tuple[str, ...] = ()
+    """Ids of the items it asks about, to point them out on the bill."""
     too_much: str = ""
     """The money off this asks about, because it's more than someone's share."""
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What was asked before. These are only asked once, because they may not know."""
+
+    about_paying: bool = False
+    who_paid: bool = False
+    too_much: Collection[str] = ()
+    """The `too_much` of earlier questions."""
 
 
 START = Next("start", "Who was there, and who had what?")
 
 
-def what_next(
-    draft: Draft,
-    sums: Sums,
-    problems: list[str],
-    asked_about_paying: bool,
-    asked_too_much: Collection[str] = (),
-) -> Next:
-    """`asked_too_much` is the `too_much` of earlier questions, which are only asked once."""
+def what_next(draft: Draft, sums: Sums, problems: list[str], asked: Asked) -> Next:
     if problems:
         return Next("unclear", " ".join(problems[:2]))
     names = {item.id: item for item in draft.items}
@@ -59,9 +64,8 @@ def what_next(
         if item.over:
             line = names[item.id]
             given = _amount(line.quantity + item.over)
-            return Next(
-                "over", f"The bill has {line.quantity} {line.name}, but that makes {given}. Who had how many?"
-            )
+            text = f"The bill has {line.quantity} {line.name}, but that makes {given}. Who had how many?"
+            return Next("over", text, about=(line.id,))
     called = {person.id: "you" if person.id == ME else person.name for person in draft.people}
     extras = {extra.id: extra for extra in draft.extras}
     capped = ""
@@ -70,29 +74,44 @@ def what_next(
             line, who = extras[extra.id], _and([called[person] for person in extra.too_much_for])
             too_much = f"The {size(line)} {line.kind} is more than {who} had to pay"
             about = f"{line.id} {size(line)} {' '.join(sorted(line.people))}"
-            if about not in asked_too_much:
-                return Next("over", f"{too_much}. How much was it, and who was it for?", about)
+            if about not in asked.too_much:
+                return Next("over", f"{too_much}. How much was it, and who was it for?", too_much=about)
             capped += f" {too_much}, so only {rupees(-extra.amount)} of it counts."
     unfinished = [item for item in sums.items if item.left]
     # "Rahul had 4" is only clear when nothing else is being asked about
     in_pieces = [item for item in unfinished if names[item.id].waits_for_pieces]
-    left = [_what_is_left(names[item.id], item.left) for item in in_pieces[:1] or unfinished]
+    asking = in_pieces[:1] or unfinished
+    left = [_what_is_left(names[item.id], item.left) for item in asking]
     if left and not any(item.had or item.pieces for item in draft.items):
         return START
     if left:
-        more = len(left) - 3
-        named = left[:3] + ([f"{more} more thing{'s' * (more > 1)}"] if more > 0 else [])
-        return Next("left", f"Who had {_and(named)}?")
+        # "And 1 more thing" is no shorter than its name
+        most = 4 if len(left) == 4 else 3
+        named = left[:most] + ([f"{len(left) - most} more things"] if len(left) > most else [])
+        return Next("left", f"Who had {_and(named)}?", about=tuple(item.id for item in asking[:most]))
+    who_paid_matters = draft.paid_by is None and len(draft.people) > 1
     told = draft.paid is not None or any(not extra.printed for extra in draft.extras)
-    if not told and not asked_about_paying:
-        return Next(
-            "paid", f"Did you pay the full {rupees(sums.total)}, or was there a discount, tip or cashback?"
-        )
+    if not told and not asked.about_paying:
+        ask = "Who paid, and was it" if who_paid_matters else "Was it" if draft.paid_by else "Did you pay"
+        return Next("paid", f"{ask} the full {rupees(sums.total)}, or was there a discount, tip or cashback?")
+    if who_paid_matters and not asked.who_paid:
+        return Next("payer", f"Who paid the {rupees(sums.total)}?")
+    return Next("done", f"That's everything{_settled(draft, sums, called)}.{capped}")
+
+
+def _settled(draft: Draft, sums: Sums, called: dict[str, str]) -> str:
+    """What it comes to for the speaker, or everyone's share when it isn't known who paid."""
+    mine = next((person.amount for person in sums.people if person.id == ME), 0)
+    if draft.paid_by == ME and mine < sums.total:
+        return f". You paid, so {rupees(sums.total - mine)} comes back to you"
+    if draft.paid_by not in (None, ME) and mine:
+        payer = called[draft.paid_by]
+        return f". {payer} paid, so you owe {payer} {rupees(mine)}"
     if len(sums.people) > 6:
-        return Next("done", f"That's everything, split between {len(sums.people)} people.{capped}")
+        return f", split between {len(sums.people)} people"
     others_first = sorted(sums.people, key=lambda person: person.id == ME)
     owed = _and([f"{called[person.id]} {rupees(person.amount)}" for person in others_first])
-    return Next("done", f"That's everything. {owed[0].upper()}{owed[1:]}.{capped}")
+    return f". {owed[0].upper()}{owed[1:]}"
 
 
 def _what_is_left(item: Item, left: Fraction) -> str:

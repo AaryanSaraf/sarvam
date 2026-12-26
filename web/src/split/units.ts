@@ -56,6 +56,11 @@ export function show(units: string): string {
   return whole ? `${whole} ${part}` : part;
 }
 
+export function isMoreThanOne(units: string): boolean {
+  const [top, bottom] = read(units);
+  return top > bottom;
+}
+
 /** How many haven't been given out, below zero when too many have. */
 export function left(had: Had, quantity: number): string {
   const [top, bottom] = sum(had);

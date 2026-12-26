@@ -19,6 +19,7 @@ Money = Annotated[int, Field(ge=0, le=MOST_MONEY)]
 Units = Annotated[Fraction, Field(gt=0, le=9999)]
 
 ExtraKind = Literal["charge", "discount", "tip", "cashback"]
+Face = Literal["crop", "beard", "long", "curls", "bun"]
 
 
 class Part(BaseModel):
@@ -28,6 +29,8 @@ class Part(BaseModel):
 class Person(Part):
     id: Id
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+    face: Face | None = None
+    """The portrait picked for them. Never guessed, because a name doesn't say what someone looks like."""
 
 
 class Item(Part):
@@ -90,6 +93,8 @@ class Draft(Part):
     """The total printed on the bill."""
     paid: Money | None = None
     """What was handed over in the end, when that isn't the total."""
+    paid_by: Id | None = None
+    """Who paid the restaurant. None until somebody says."""
 
     @model_validator(mode="after")
     def ids_make_sense(self) -> Self:
@@ -100,6 +105,8 @@ class Draft(Part):
         for named in [*(item.had for item in self.items), *(extra.people for extra in self.extras)]:
             if not people.issuperset(named):
                 raise ValueError("Someone in the split isn't in the list of people")
+        if self.paid_by and self.paid_by not in people:
+            raise ValueError("Whoever paid isn't in the list of people")
         for item in self.items:
             # The app doesn't know about pieces, so it leaves in those of someone it takes out
             item.pieces = {who: count for who, count in item.pieces.items() if who in people}

@@ -1,7 +1,8 @@
+import type { FaceName } from "../components/Face";
 import type { Had } from "./units";
 
 /* The shapes in server/splits. Money is whole paise. */
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; face: FaceName | null };
 export type Item = { id: string; name: string; quantity: number; amount: number; had: Had };
 export type ExtraKind = "charge" | "discount" | "tip" | "cashback";
 export type Extra = {
@@ -22,6 +23,7 @@ export type Draft = {
   extras: Extra[];
   total: number | null;
   paid: number | null;
+  paid_by: string | null;
 };
 export type Line = { id: string; amount: number };
 export type Sums = {
@@ -32,11 +34,12 @@ export type Sums = {
   items: { id: string; left: string; over: string }[];
   extras: Line[];
 };
+export type Topic = "unclear" | "start" | "over" | "left" | "paid" | "payer" | "done";
 export type Talk = {
   heard: string;
   reply: string;
   language: string;
-  topic: "unclear" | "start" | "over" | "left" | "paid" | "done" | null;
+  topic: Topic | null;
   changed: string[];
 };
 export type View = {
@@ -47,7 +50,8 @@ export type View = {
   draft: Draft;
   sums: Sums;
   talk: Talk;
-  next: string;
+  /** What we'd ask now, in English, and the ids of the dishes it's about. */
+  next: { topic: Topic; text: string; about: string[] };
   can_undo: boolean;
 };
 export type Earlier = { id: string; created_at: string; place: string; total: number; people: string[] };

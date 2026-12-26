@@ -49,6 +49,12 @@ money: a list of things that aren't on the bill yet.
   id: to change one that's already listed. Add remove: true to take it away.
 paid: the final amount handed over for the whole bill, if they say it. Not the price of one item, and not the printed total."""
 
+_PAYER = f"""You listen to one person explaining a shared bill, and note as JSON who paid the restaurant.
+{_ALWAYS}
+
+paid_by: a list with the name of whoever paid, in Latin letters. The speaker is "Me". Anyone they name can have paid, listed or not: write the name you heard, never a listed one that only sounds a little like it. Two names only when they say two people split the payment between them.
+Who ate what, and who paid for a cab or a tip, isn't who paid the bill."""
+
 _BILL = f"""You listen to one person correcting a printed bill, and note the corrections as JSON.
 {_ALWAYS}
 
@@ -361,6 +367,38 @@ MONEY = Job(
             {},
             asked="Did you pay the full Rs 787.50, or was there a discount or cashback?",
             people="Me, Neha",
+        ),
+    ],
+)
+
+PAYER = Job(
+    _PAYER,
+    [
+        *_example(
+            "Dosa Neha ka tha, fries humne share kiye, aur bill maine diya. Swiggy se 15% off tha",
+            {"paid_by": ["Me"]},
+        ),
+        *_example(
+            "ਵਿਕਰਮ ਨੇ", {"paid_by": ["Vikram"]}, asked="Who paid the Rs 787.50?", people="Me, Neha, Vikram"
+        ),
+        *_example(
+            "விஜய் பே பண்ணான்",
+            {"paid_by": ["Vijay"]},
+            asked="Who paid the Rs 787.50?",
+            people="Me, Neha, Vikram",
+        ),
+        *_example(
+            "she put it on her card, no discount",
+            {"paid_by": ["Neha"]},
+            asked="Who paid, and was it the full Rs 787.50, or was there a discount, tip or cashback?",
+            people="Me, Neha",
+            earlier="the cold coffee was Neha's",
+        ),
+        *_example(
+            "half I paid and half Vikram",
+            {"paid_by": ["Me", "Vikram"]},
+            asked="Who paid the Rs 787.50?",
+            people="Me, Neha, Vikram",
         ),
     ],
 )

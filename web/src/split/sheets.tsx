@@ -1,9 +1,11 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { quietButton } from "../components/buttons";
+import { Face, faceNames, type FaceName } from "../components/Face";
 import { Choice, Field, pill, type Saving, Sheet, useFinish } from "../components/Sheet";
 import { forField, rupees, toPaise } from "../money";
 import { type Draft, type Extra, type ExtraKind, type Item, newId, type Person, type View } from "./api";
-import { lineNames } from "./names";
+import { called, lineNames } from "./names";
 import { type Had, left, shareEqually, show, step, takeOff } from "./units";
 
 type Props = { view: View; onSave: (draft: Draft) => Saving; onClose: () => void };
@@ -29,7 +31,7 @@ export function ItemSheet({ view, item, onSave, onClose }: Props & { item?: Item
     const typed = newcomer.trim();
     if (!typed) return { people, had };
     const known = people.find((person) => person.name.toLowerCase() === typed.toLowerCase());
-    const person = known ?? { id: newId("p", people), name: typed };
+    const person = known ?? { id: newId("p", people), name: typed, face: null };
     return { people: known ? people : [...people, person], had: step(had, person.id, 1, count || 1) };
   }
 
@@ -50,7 +52,7 @@ export function ItemSheet({ view, item, onSave, onClose }: Props & { item?: Item
   }
 
   return (
-    <Sheet title={item?.name ?? "Add an item"} onSave={save} onClose={onClose}>
+    <Sheet title={item?.name ?? "Add a dish"} onSave={save} onClose={onClose}>
       <div className="space-y-6">
         {stage === "split" && (
           <WhoHadIt quantity={count || 1} people={people} had={had} onHad={setHad}>
@@ -63,7 +65,7 @@ export function ItemSheet({ view, item, onSave, onClose }: Props & { item?: Item
                 onEnter={addNewcomer}
                 maxLength={30}
               />
-              <button type="button" onClick={addNewcomer} disabled={!newcomer.trim()} className={`${action} h-12`}>
+              <button type="button" onClick={addNewcomer} disabled={!newcomer.trim()} className={quietButton}>
                 Add
               </button>
             </div>
@@ -72,7 +74,7 @@ export function ItemSheet({ view, item, onSave, onClose }: Props & { item?: Item
         <div className="grid grid-cols-[5rem_1fr] gap-3">
           <Field
             className="col-span-2"
-            label="Item"
+            label="Dish"
             value={name}
             onChange={setName}
             maxLength={80}
@@ -125,16 +127,16 @@ function WhoHadIt({
   return (
     <section aria-label="Who had it">
       <div className="mb-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => onHad(shareEqually(people.map((p) => p.id), quantity))} className={action}>
+        <button type="button" onClick={() => onHad(shareEqually(people.map((p) => p.id), quantity))} className={quietButton}>
           Everyone equally
         </button>
         {quantity > 1 && having.length > 1 && having.length < people.length && (
-          <button type="button" onClick={() => onHad(shareEqually(having, quantity))} className={action}>
+          <button type="button" onClick={() => onHad(shareEqually(having, quantity))} className={quietButton}>
             These {having.length} equally
           </button>
         )}
         {having.length > 0 && (
-          <button type="button" onClick={() => onHad({})} className={action}>
+          <button type="button" onClick={() => onHad({})} className={quietButton}>
             Nobody
           </button>
         )}
@@ -144,23 +146,24 @@ function WhoHadIt({
           const units = had[person.id];
           return (
             <li key={person.id} className="flex min-h-14 items-center gap-1 border-b border-line">
-              <span className={`min-w-0 flex-1 truncate text-lg ${units ? "font-medium" : "text-muted"}`}>{person.name}</span>
+              <Face person={person} className="mr-2 size-8" />
+              <span className={`min-w-0 flex-1 truncate text-lg ${units ? "font-semibold" : "text-muted"}`}>{called(person)}</span>
               <button
                 type="button"
                 onClick={() => onHad(step(had, person.id, -1, quantity))}
                 disabled={!units}
-                aria-label={`Less for ${person.name}`}
+                aria-label={`Less for ${called(person)}`}
                 className={stepper}
               >
                 <Minus className="size-5" aria-hidden="true" />
               </button>
-              <output className="w-14 text-center text-lg font-medium tabular-nums" aria-label={`${person.name} had`}>
+              <output className="w-14 text-center text-lg font-medium tabular-nums" aria-label={`${called(person)} had`}>
                 {units ? show(units) : "0"}
               </output>
               <button
                 type="button"
                 onClick={() => onHad(step(had, person.id, 1, quantity))}
-                aria-label={`More for ${person.name}`}
+                aria-label={`More for ${called(person)}`}
                 className={stepper}
               >
                 <Plus className="size-5" aria-hidden="true" />
@@ -258,15 +261,17 @@ export function ExtraSheet({ view, extra, onSave, onClose }: Props & { extra?: E
                   <input type="checkbox" checked={!people.length} onChange={() => setPeople([])} className="sr-only" />
                   Everyone
                 </label>
-                {draft.people.map(({ id, name: who }) => (
-                  <label key={id} className={pill}>
+                {draft.people.map((person) => (
+                  <label key={person.id} className={pill}>
                     <input
                       type="checkbox"
-                      checked={people.includes(id)}
-                      onChange={(event) => setPeople(event.target.checked ? [...people, id] : people.filter((p) => p !== id))}
+                      checked={people.includes(person.id)}
+                      onChange={(event) =>
+                        setPeople(event.target.checked ? [...people, person.id] : people.filter((id) => id !== person.id))
+                      }
                       className="sr-only"
                     />
-                    {who}
+                    {called(person)}
                   </label>
                 ))}
               </div>
@@ -334,25 +339,28 @@ export function AmountSheet({ view, which, onSave, onClose }: Props & { which: "
 /** Someone's share, line by line. Or a name for someone new. */
 export function PersonSheet({ view, person, onSave, onClose }: Props & { person?: Person }) {
   const { draft, sums } = view;
+  const id = person?.id ?? newId("p", draft.people);
   const [name, setName] = useState(person?.name ?? "");
+  const [face, setFace] = useState(person?.face ?? null);
   const [checked, setChecked] = useState(false);
-  const share = sums.people.find((one) => one.id === person?.id);
+  const share = sums.people.find((one) => one.id === id);
   const names = lineNames(draft);
-  const taken = draft.people.some((one) => one.id !== person?.id && one.name.toLowerCase() === name.trim().toLowerCase());
+  const taken = draft.people.some((one) => one.id !== id && one.name.toLowerCase() === name.trim().toLowerCase());
   const problem = !name.trim() ? "Enter a name" : taken ? "Someone here already has that name" : undefined;
 
   function save() {
     setChecked(true);
     if (problem) return;
-    const saved = { id: person?.id ?? newId("p", draft.people), name: name.trim() };
+    const saved = { id, name: name.trim(), face };
     const people = person ? draft.people.map((one) => (one.id === person.id ? saved : one)) : [...draft.people, saved];
     return onSave({ ...draft, people });
   }
 
-  function remove(id: string) {
+  function remove() {
     return onSave({
       ...draft,
       people: draft.people.filter((one) => one.id !== id),
+      paid_by: draft.paid_by === id ? null : draft.paid_by,
       items: draft.items.map((item) => ({ ...item, had: takeOff(item.had, id, item.quantity) })),
       // Something that was only theirs goes with them, since nobody listed means everyone
       extras: draft.extras
@@ -362,19 +370,19 @@ export function PersonSheet({ view, person, onSave, onClose }: Props & { person?
   }
 
   return (
-    <Sheet title={person ? person.name : "Add someone"} save={person ? "Save" : "Add"} onSave={save} onClose={onClose}>
+    <Sheet title={person ? called(person) : "Add someone"} save={person ? "Save" : "Add"} onSave={save} onClose={onClose}>
       {share && (
         <div className="mb-6">
-          <p className="text-5xl/none font-medium tracking-tight tabular-nums">{rupees(share.amount)}</p>
+          <p className="amount text-[min(3rem,13vw)]/none">{rupees(share.amount)}</p>
           <ul className="mt-4">
             {share.lines.map((line) => {
-              const units = draft.items.find((item) => item.id === line.id)?.had[person?.id ?? ""];
+              const units = draft.items.find((item) => item.id === line.id)?.had[id];
               return (
-                <li key={line.id} className="flex gap-3 border-b border-line py-2.5 text-lg/6">
+                <li key={line.id} className="flex gap-3 border-b border-dashed border-tear py-2.5 text-lg/6">
                   <span className="min-w-0 flex-1 break-words">
                     {names[line.id]} {units && units !== "1" && <span className="text-muted">{show(units)}</span>}
                   </span>
-                  <span className="tabular-nums">{rupees(line.amount)}</span>
+                  <span className="font-semibold tabular-nums">{rupees(line.amount)}</span>
                 </li>
               );
             })}
@@ -390,11 +398,61 @@ export function PersonSheet({ view, person, onSave, onClose }: Props & { person?
         autoFocus={!person}
         problem={checked ? problem : undefined}
       />
+      <PickFace person={{ id, name: name.trim() || "?" }} face={face} onPick={setFace} />
       {person && draft.people.length > 1 && (
         <div className="mt-6">
-          <Remove onRemove={() => remove(person.id)}>Take {person.name} out of this split</Remove>
+          <Remove onRemove={remove}>Take {called(person)} out of this split</Remove>
         </div>
       )}
+    </Sheet>
+  );
+}
+
+/** Their initial, or one of our portraits. It's always picked, never guessed from the name. */
+function PickFace({
+  person,
+  face,
+  onPick,
+}: {
+  person: { id: string; name: string };
+  face: FaceName | null;
+  onPick: (face: FaceName | null) => void;
+}) {
+  const group = useId();
+  const options = [null, ...(Object.keys(faceNames) as FaceName[])];
+  return (
+    <fieldset className="mt-5">
+      <legend className="mb-2 text-muted">Picture</legend>
+      <div className="flex flex-wrap justify-between gap-y-2">
+        {options.map((option) => (
+          <label
+            key={option}
+            title={option ? faceNames[option] : "Initial"}
+            className="cursor-pointer rounded-full p-0.75 ring-text has-checked:ring-3 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
+          >
+            <input
+              type="radio"
+              name={group}
+              aria-label={option ? faceNames[option] : "Initial"}
+              checked={face === option}
+              onChange={() => onPick(option)}
+              className="sr-only"
+            />
+            <Face person={{ ...person, face: option }} className="size-11" />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PayerSheet({ view, onSave, onClose }: Props) {
+  const { draft } = view;
+  const [payer, setPayer] = useState(draft.paid_by ?? "");
+  const people = Object.fromEntries(draft.people.map((person) => [person.id, called(person)]));
+  return (
+    <Sheet title="Who paid the bill?" onSave={() => onSave({ ...draft, paid_by: payer || null })} onClose={onClose}>
+      <Choice label="One person" options={{ ...people, "": "Not sure" }} value={payer} onChange={setPayer} />
     </Sheet>
   );
 }
@@ -411,13 +469,12 @@ export function PlaceSheet({ view, onSave, onClose }: Props) {
 function Remove({ onRemove, children }: { onRemove: () => Saving; children: ReactNode }) {
   const finish = useFinish();
   return (
-    <button type="button" onClick={() => finish(onRemove())} className="flex h-11 items-center gap-2 font-medium text-money-owed hover:underline">
+    <button type="button" onClick={() => finish(onRemove())} className="flex h-11 items-center gap-2 font-medium text-money-owed hover:underline active:opacity-60">
       <Trash2 className="size-5" strokeWidth={1.75} aria-hidden="true" />
       {children}
     </button>
   );
 }
 
-const action = "h-11 rounded-full bg-raised px-4 font-medium hover:opacity-80 disabled:opacity-50";
 const stepper =
-  "flex size-11 items-center justify-center rounded-full bg-raised hover:opacity-80 disabled:bg-transparent disabled:text-muted";
+  "flex size-11 items-center justify-center rounded-full bg-raised hover:bg-line active:bg-tear disabled:bg-transparent disabled:text-muted";

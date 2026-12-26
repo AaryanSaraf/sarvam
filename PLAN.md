@@ -1,183 +1,212 @@
-# Plan: a money tracker you talk to
+# Plan: split bills by talking
 
 Name: **PaiSay** (not checked for availability). Track: Save More Money.
 
-Say what you spent, in the language you'd say it in. Or point the camera at a bill. The app keeps your ledger, splits what's shared, and answers questions about your money out loud.
+Scan the bill and say who had what, in the language you'd say it in. PaiSay works out each person's share, asks about anything you missed, and keeps track of who owes whom.
 
-Modelled on [Rupya](https://rupya.site/): same kind of product and a similar design language, with our own name, logo, artwork, copy and code.
+Rewritten on 2026-12-27, when the user chose the screens on the [design canvas](https://claude.ai/artifact/PzJpkveQYV14rMbXNxjw7b). **The canvas is the reference for how every screen looks.** The plan before this was a personal money tracker modelled on Rupya. It's in git at `614cf31`, and what's left of it is under [Parked](#parked).
 
-## What we take, and what we change
+**PaiSay is an Android app.** The user decided this on 2026-12-27. It's built with Expo in `app/`, and the APK is built on the Mac. The website in `web/` stays until the app can split a bill from photo to shares, then it goes. An iPhone app is parked, because it needs a paid Apple account.
 
-| Rupya today | Ours |
+## What makes it ours
+
+The flow follows [Splitfast](https://splitfast.ai): one big number, people, a scanned bill, groups, few payments. The differences are the point of the app.
+
+| Splitfast | PaiSay |
 | --- | --- |
-| Voice adds expenses only. Listens in English (India), understands common Hinglish | Voice adds, corrects, splits, settles and answers questions, in Indian languages and mixes of them |
-| Speech recognition from the phone or browser, then an on-device parser | Saaras with live words on screen, then Sarvam-105B |
-| No receipt scanning, no itemised splits | Photograph a bill or a UPI payment screenshot. For a shared bill, each person says what they had |
-| Answers are charts, or a separate assistant app | Ask in the app and hear the answer |
-| Month starts on salary day | Same idea, plus "safe to spend today" |
-| Groups, balances, fewest payments, UPI QR, pay page for friends without the app | Same |
-| Recurring bills, savings goals | Recurring bills yes. Goals only if time allows |
-| Accounts and transfers | Same |
-| Offline mode, Android app, assistant connectors | Left out |
+| Tap each person on each dish | Say it once: "Paneer सबने share किया, biryani Rahul की थी" |
+| Shows what's unassigned and waits | Asks out loud: "दो gulab jamun बचे हैं. किसने खाए?" Then listens |
+| Its mic drafts an expense from a sentence | Voice also splits the bill item by item, corrects it, saves it and settles up |
+| Its site shows it in English | English and ten Indian languages, mixed as people mix them. Answers in yours |
 
-The third row is what makes this a new take: **scan the bill, then everyone says what they ate.**
-
-## The four things you can do
-
-1. **Say it.** "Kal chai bees, auto ek sau bees cash." Words appear as you speak, then two draft cards. "Nahi, auto sau ka tha" fixes the draft. Save by tap or by saying so.
-2. **Scan it.** Bill or payment screenshot in, draft out. Keep it as one expense, or split it by item.
-3. **Split it.** "Hotel ka chaubees hazaar maine diya, Goa group mein sab mein barabar." Equal, exact amounts, percentages, shares, or by item from a scan. Settle with a UPI QR or link.
-4. **Ask it.** "Is mahine khane pe kitna gaya?" The number on screen, the entries behind it, and a spoken answer.
-
-Typing works everywhere speaking does, through the same path.
-
-**Instant Split** (added 2026-12-26 at the user's request) is the shortest way in: one bill, one person talking, no group needed. Scan the bill, check what was read, say who had what along with any discount, tip or cashback, and see what each person owes. After every reply the app shows how each item is split and each person's amount, and all of it can be corrected by tapping. It asks out loud when something is unclear.
+Splitfast's terms forbid copying it. We take the idea of the flow. Its artwork, wording, name and code stay out, and so do its images, even as files in this repo.
 
 ## Screens
 
-- **Home:** spent this salary month, safe to spend today, bills due, recent entries. The mic is the main control on every screen.
-- **Listening / Review:** live words, then draft cards to check.
-- **Scan:** camera or upload, read items, "just me" or "split".
-- **Entries:** search, filter, edit, delete.
-- **Groups:** balances, expenses, settle up, invite link.
-- **Insights:** spending by category and against last month.
-- **Pay page:** public, for a friend who doesn't have the app.
-- **Website:** the scrolling story, plus "Try it with a sample month" so a judge gets in without signing up.
+| Screen | On the canvas | What it does |
+| --- | --- | --- |
+| Home | Home | What you get back or owe, then each friend. Groups are the second tab |
+| Scan | Scan | Camera, photo or PDF. Goes straight to the bill when it adds up |
+| Bill | Ready to talk, You talk, It asks | The bill, each person's running amount, and the voice panel |
+| Shares | Shares | What each person had and owes. Save by tapping or by saying "haan" |
+| Say it | You talk (Tamil), Check it, Fix by voice | An expense without a bill |
+| Groups | Groups, One group | Each group is a *bahi-khata*, a shopkeeper's ledger |
+| Settle up | Settle up | Who pays whom, in few payments. Send a payment link, or say they've paid |
+| Ask it | Ask it | A spoken question, the number, and the expenses behind it |
+| Pay page | Not drawn | What a friend sees when they open a payment link |
+
+**Not drawn yet,** so they follow the same system and get checked with the user as they're built: reading the bill, a bill that doesn't add up, thinking, typing, microphone blocked, an empty Home, more than four people, a long bill, asking who paid, the pay page.
+
+## How each part behaves
+
+**The voice panel** is on every screen except Scan, and shows whose turn it is.
+
+| Panel | Means |
+| --- | --- |
+| Flat line, mic in the middle | Nobody is talking. Tap to talk |
+| Yellow, top edge moving | You're talking. It stops after a pause |
+| Black, top edge moving | PaiSay is talking. After a question, the mic opens by itself |
+
+**Who had what has nothing to pick from.** The dish you mention is highlighted, and faces land on it. Tapping a dish still opens it for fixing by hand, and typing goes the same way as talking. Both have to stay, for a noisy room, a blocked microphone, or someone who can't speak.
+
+**Faces land at every pause,** while you're still talking:
+
+1. As words arrive, code matches them to dish names and highlights the dish. No model is needed.
+2. Each time you pause, Dictate sends a clean version. The server works out the split from *everything said so far*, starting from the draft as it was before you spoke, and shows that as a preview.
+3. When you finish, the last preview is what gets kept. So the answer is the same as today's, which waits until the end.
+
+If previews arrive late or jump around, only the highlight stays while you talk, and faces land at the end.
+
+**Who paid** is one person per bill, kept as `paid_by` in the draft. If nobody said, it's asked once everything has been given out, together with "was there a discount?". They may not know, so it's only asked once more after that. The last line then says what it means for you: "You paid, so ₹1,050 comes back to you."
+
+**Checking the bill** is only a step when the lines don't add up to the printed total, or no total was found. In our test, 198 of the 201 real receipts with dishes on them added up.
+
+**An expense without a bill is a bill with one line.** "Cab, 630, me, Rahul and Priya" becomes one item shared three ways. Corrections, uneven shares and discounts then work with the code we already have.
+
+**Home's mic takes anything.** Prism decides what a sentence is: an expense, a question, someone paying back, or a new group. If it isn't sure, PaiSay asks.
+
+**Portraits are chosen, never guessed.** A new friend starts as a coloured disc with their initial, because a name doesn't say what someone looks like. The colour stays theirs everywhere, always with their name nearby.
+
+**Paying back.** A link opens our pay page, with the amount, a UPI QR code and a button that opens a UPI app. It's a web page because the friend doesn't have the app, and chat apps often don't make `upi://` links tappable. It's one small page from our server, and the only web page we keep. PaiSay can't see whether the money arrived, so a debt stays until you say "Rahul ने दे दिए".
+
+**One phone.** Friends don't need the app, and don't see your ledger. Groups shared between phones are parked.
+
+## The app
+
+- **Expo and React Native, for Android.** One TypeScript app in `app/`. The server doesn't change: the app calls the same addresses the website does.
+- **A development build, not Expo Go.** It's our own app with Expo's tools inside. After it's installed once, saving a file updates the phone in about a second. It's only built again when native code or permissions change.
+- **Built on the Mac,** with Java 17 and Google's command line tools. No Expo account, no Android Studio, no emulator.
+- **Over USB, the phone's `localhost:8000` is the Mac's server.** So voice can be tried on a real phone before the server is online.
+
+| APK | For | How it works |
+| --- | --- | --- |
+| Development | Us | Loads its screens from the Mac |
+| Release | Judges | Holds everything, and talks to the live server. Downloaded from GitHub Releases |
+
+Judges on a laptop or iPhone can't open the app, so the demo video has to show all of it. The hackathon form's "Live link" goes to the download.
+
+**Built first: one test screen,** for the two things that could have ruled Expo out. Live voice, from the phone's microphone through our server to Dictate and back. And all ten scripts, bold, mixed in one sentence, with wide amounts. The real screens replace it.
 
 ## How it works
 
 ```
-Browser mic ──PCM──> our server ──> Saaras realtime ──> live words
-                                          │ final text
-                                          v
-                            Sarvam-105B: words -> list of actions
-                                          │
-                     Prism: category, with a probability
-                                          │
-                our code: checks, dates, sums ──> draft ──> you confirm ──> saved
-
-Photo ──> Document AI Extract ──> our code checks the totals ──> same draft screen
-Question ──> Sarvam-105B picks a query ──> our code runs it ──> Bulbul says it
+Photo ──> Document AI ──> our code checks the total ──> bill
+Mic ──> our server ──> Dictate ──> live words ──> highlight
+                          │ at each pause
+                          v
+       Prism: what is this about?  ──>  Sarvam-105B: names and numbers
+                          │
+       Prism: did they really say that?  ──>  our code: sums ──> preview
+                          │ you finish
+                          v
+        ask what's missing (Bulbul), or show the shares ──> you confirm ──> saved
 ```
+
+`server/splits/understand.py` already does the middle of this.
 
 **Rules the code follows**
 
-- Models never do arithmetic. They return actions; our code computes, in whole paise.
+- Models never do arithmetic. Our code computes, in whole paise.
 - Nothing is saved until the person confirms. Every save can be undone.
-- Model output is checked against a schema and against real ids. An unknown friend, group or date becomes a question, never a guess.
-- If Prism isn't confident about a category, the card asks instead of picking.
-- The API key stays on the server, which is why audio goes through it.
-- Audio and photos are passed to Sarvam and not stored by us.
+- An unknown friend, group or date becomes a question, never a guess. Two friends whose names sound alike do too.
+- Balances are worked out from expenses and payments each time, never stored.
+- The API key stays on the server. Audio and photos are passed to Sarvam and not stored by us.
 
-**Actions:** `add_entry`, `edit_draft`, `split_expense`, `claim_items`, `settle`, `ask`, `save`, `discard`, `clarify`.
-
-| Sarvam product | Job | Price |
+| Sarvam product | Job | Price, pay as you go |
 | --- | --- | --- |
-| Saaras v4 realtime | Live words, primed with friends', groups' and shops' names | ₹0.49 a minute |
-| Sarvam-105B | Words to actions | ₹10 in / ₹25 out per 1M tokens |
-| Prism | Category, with confidence | ₹4 per 1M tokens in |
-| Document AI Extract | Bills and payment screenshots | ₹1 a page |
-| Bulbul v4 Flash | Spoken answers | ₹2 per 1,000 characters |
+| Document AI Extract | Reads the bill | ₹1 a page |
+| Dictate | Live words, then a clean version at each pause | ₹0.50 a minute |
+| Sarvam-105B | Picks out names and numbers, puts replies in your language | ₹10 in, ₹25 out per 1M tokens |
+| Prism | Decides what a sentence is about, checks every answer | ₹4 per 1M tokens in |
+| Bulbul v4 Flash | Says replies out loud | ₹2 per 1,000 characters |
 
-Pay-as-you-go allows 60 Sarvam-105B requests a minute across everyone, so each visitor gets a request limit and the app gets a daily spending cap.
+A bill should cost about ₹3 from photo to shares. That's an estimate, to be measured. Sarvam-105B's price is introductory and only promised until the end of 2026, so check it again on Jan 1 if the live server stays up.
 
-## Stack
+## Data
 
-- **Web:** React, TypeScript, Vite, Tailwind. GSAP and Lenis for the website's scroll scenes. Installable on a phone.
-- **Server:** Python, FastAPI. Sarvam's Python SDK covers all five products, and the old MVP's hard-won fixes for Document AI polling and Sarvam-105B's empty replies carry over.
-- **Data:** Postgres.
-- **Deploy:** one Docker container that serves both, on a host that keeps WebSockets open.
-- **Sign-in:** none to start. You get a private guest ledger, and groups are joined by link. No email login in this version, so clearing browser data loses the ledger; the app will say so.
+`users` and `splits` exist. New tables:
 
-**Tables:** `users`, `entries`, `groups`, `members`, `expenses`, `expense_shares`, `bill_items`, `item_claims`, `settlements`, `recurring`, `drafts`.
+| Table | Holds |
+| --- | --- |
+| `friends` | Name, colour and portrait, belonging to a guest |
+| `groups`, `group_members` | Name, colour, and which friends are in it |
+| `expenses`, `expense_shares` | What it was, when, who paid, and what each person owes. Points to its split |
+| `payments` | Who paid whom back, how much, when |
 
-```
-web/src/     app, screens, components, voice, styles/tokens.css
-server/      main, models, sarvam/ (speech, understand, categorise, bills, speak),
-             money/ (split, balances, salary_month, queries), routes/
-tests/       money, understanding (real phrases), api
-```
+`users` also gets a UPI ID, asked for the first time a payment link is sent. Each payment link has its own unguessable address and shows one amount, nothing else.
+
+Sign-in stays as it is: a private guest ledger kept by a cookie, which Android keeps for the app. Uninstalling the app or clearing its data loses it, and the app says so.
 
 ## Design
 
-### What Rupya's design does
+**Two voices, two colours.** Yellow is you, black is PaiSay. Yellow means nothing else except the mic, the main button and the highlighter on a dish.
 
-Measured from its public website with `rea`, its stylesheets and the browser. The signed-in app isn't in those files, so app screens come from the site's own preview.
-
-- **Colour:** warm near-black (`#0e0d0b`) with cream text (`#f4f0e8`). Almost everything is black, white or grey. One orange (`#f76e1e`) marks what's live: the cursor, today, the amount being heard. Green and red appear only on money.
-- **Type:** a narrow serif (Instrument Serif) for headlines, up to 84px in the hero and 115px at its largest. Geist for everything else. Amounts are the biggest thing on every screen, tightly spaced.
-- **Shape:** pill buttons at 36, 44 and 56px. Sheets with 28px corners. Thin lines instead of shadows.
-- **App layout:** one big number at the top, a raised sheet below it, a floating tab bar with add and mic in the middle.
-- **Website:** one long scroll through 31 days of a salary month. Each scene pins while you scroll; a real paper object (receipt, ticket, calendar page) turns into an entry on a phone.
-- **Motion:** quick and settled. 150-250ms for controls, about 0.9s for scenes, a slight overshoot when paper lands. Built with GSAP ScrollTrigger and Lenis. It respects the reduced-motion setting.
-
-### What ours keeps
-
-Warm dark canvas and cream text, serif headlines, oversized amounts, one accent, pills and sheets, the floating bar, and a pinned-scroll website with physical objects.
-
-### What makes it ours
-
-| | Rupya | Ours |
+| Token | Value | For |
 | --- | --- | --- |
-| Main object | 3D rupee sign | A live voice line that writes itself into a ledger |
-| Website story | 31 days of a month | One day of talking: each scene opens with a spoken line in a different language |
-| Accent | Orange | Turmeric yellow |
-| Tab bar | Add and mic share the middle | The mic alone, larger. Scan and typing sit beside it |
-| Scripts | Latin | Every script we listen in |
-| Props | Their illustrations | Our own drawings: kirana slip, chai glass, thali bill |
+| `background` | `#faf7f0` | Page |
+| `sheet` | `#ffffff` | The bill, cards |
+| `raised` | `#f0ebe0` | Quiet buttons |
+| `text` | `#17140f` | Text |
+| `muted` | `#6a6256` | Second line |
+| `brand` | `#f0b429` | Your voice, the mic, the main button, the highlighter |
+| `voice` | `#12100d` | PaiSay's voice |
+| `on-voice`, `on-voice-muted` | `#f3ede1`, `#b3aa9b` | Text on it |
+| `money-in` | `#0f7a45` | Coming to you |
+| `money-owed` | `#bf3128` | You owe |
+| `khata-red`, `-blue`, `-green` | `#b3261e`, `#28478f`, `#1c6b4c` | Group covers, with white text |
 
-The scripts matter: Geist has no Hindi or Tamil letters. We'd use **Anek** for text and amounts, since the family covers Latin and nine Indian scripts, and **Instrument Serif** for English headlines with **Tiro Devanagari** beside it. I'll confirm the licences before adding them.
+Text on these backgrounds was checked: all of it is 4.9:1 or better. The friends' colours are in `tokens.css` too, eight of them, some darker than on the canvas so an initial can be read. The category tints still need names there; take their values from the canvas. The app's copy is `app/src/tokens.ts`.
 
-Starting tokens, to be checked for contrast:
-
-| Token | Dark | Light |
-| --- | --- | --- |
-| background | `#191713` | `#faf7f0` |
-| well (top card) | `#0a0907` | `#fbe7b2` |
-| sheet | `#1f1c18` | `#ffffff` |
-| text | `#f3ede1` | `#17140f` |
-| muted text | `#b3aa9b` | `#6a6256` |
-| accent | `#f0b429` | `#8a5a00` |
-| money in | `#45c486` | `#0f7a45` |
-| money owed | `#ff7a70` | `#bf3128` |
-
-I'll build Home, Listening and Review as working screens, plus the website's first scene, for you to approve before the rest.
+- **Type:** Anek for everything, in ten scripts. Amounts are bold and slightly wide, which needs Anek Latin's `standard.css`. The other scripts keep `wght.css`: with width, Devanagari alone is 722 kB instead of 254 kB. The app has its own files in `app/assets/fonts`, 4.5 MB for all ten, and `Words` picks the font for each script. No serif.
+- **Shapes:** round buttons, soft white cards, dashed lines on anything that's a bill.
+- **Moving parts:** faces drop onto the dish, the highlighter sweeps, the panel's edge follows the sound. All of it holds still with reduced motion on.
+- **Our own drawings:** the coin that talks, the portraits, the khata.
+- **Light only in this version.** Dark needs its own check on every screen.
+- **Phone screens only.** The website's centred column for wide screens goes with the website. On a phone held sideways, the voice panel goes next to the bill.
 
 ## Order of work
 
-Changed on 2026-12-26: the user asked for the screens first and voice on top. [docs/screens.md](docs/screens.md) lists the screens to match. Each step ends with something you can open and try.
+The hackathon page says updates close at 12 AM IST on Dec 30, so the deadline is the **night of Dec 29**. Commit every day until then: the leaderboard counts build days. Each step ends with something to open and try.
 
-1. **Clean slate.** Done.
-2. **Theme, sidebar and Home,** on sample data, for the user to approve the look.
-3. **Add entry, Entries and Accounts,** saved for real. This brings accounts and transfers into scope.
-4. **Groups:** splitting, balances and settling up by hand.
-5. **Analytics.**
-6. **Test the risky part.** 30 real phrases in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and English through Saaras and Sarvam-105B, and 5 real bills through Document AI. Record accuracy and waiting time.
-   *Carried over from the old app: Sarvam-105B's thinking counts towards `max_tokens`, and the Starter plan refuses more than 4,096. Turn thinking off with `reasoning_effort="none"` on `/v2`, ask for one small thing at a time, and show the format with examples. Prism then checks each answer. `server/splits/understand.py` works this way.*
-   *Gate: at least 27 of 30 phrases give the right amounts. Otherwise fix the prompt or simplify the actions before going on.*
-7. **Say it.** Mic to saved entry, with corrections and typing.
-   *This is the first version worth submitting.*
-8. **Scan it.** Bills and payment screenshots.
-9. **Split it by voice,** from a scanned bill. Pay page.
-10. **Ask it.** Questions and spoken answers.
-11. **Setup screens, Recurring, Goals and Categories,** only if there's time.
-12. **Finish.** The scrolling website, sample month, phone testing, README, demo video.
+| | Step | Done when | By |
+| --- | --- | --- | --- |
+| 1 | **New look** for splitting a bill, in the Android app (feat-003) | The test screen passes on a real phone. Then a real bill goes from photo to shares on screens that match the canvas, and it knows who paid | Dec 27 |
+| 2 | **Live server and release APK** (feat-009) | Someone else installs the APK from its link and splits a bill by voice, with no Mac involved | Dec 27 |
+| 3 | **Faces land as you talk** (feat-015) | Previews show at each pause, and `./init.sh live` scores about what it does now, 66 of 68 | Dec 28 |
+| 4 | **Save, friends, Home** (feat-016) | A saved bill changes Home's number to the exact paisa, and undo puts it back | Dec 28 |
+| 5 | **Say it** (feat-004) | At least 27 of 30 spoken expenses, in seven languages, come out right | Dec 28 |
+| 6 | **Groups and settling up** (feat-011) | A trip settles in few payments, and a payment link opens a UPI app | Dec 29 |
+| 7 | **Ask it** (feat-007) | A spoken question gets the right number, spoken back | Dec 29 |
+| 8 | **Finish** (feat-008) | Sample bill, README, demo video, submitted | Dec 29 |
 
-If time runs out, cut in this order: later website scenes, recurring bills, Insights charts, percentage and share splits, pay page.
+After step 2 there's something worth submitting, and every step after it leaves the app in that state. Step 2 comes early because judges can't use the APK without a live server.
 
-**Dates:** the hackathon page says updates close at 12 AM IST on Dec 30, so treat the night of **Dec 29** as the deadline. Commit every day from Dec 25 to 29 for the streak points.
+**No new features after 6 pm on Dec 29.** If time runs out, cut from the bottom: Ask it first, then groups. Faces landing as you talk is worth more than either, because it's what people will remember from the demo.
+
+## Parked
+
+Not in this version, unless the user brings one back.
+
+- **Tracking your own spending:** entries, accounts, transfers, analytics, recurring bills, goals, categories. [docs/screens.md](docs/screens.md) lists those screens. The Home, sidebar and charts already built for it come out in step 1, so the live link never shows sample numbers. Until step 4 the app opens on scanning a bill.
+- **Shared groups:** invite links, and several phones splitting one bill.
+- **UPI payment screenshots.**
+- **An iPhone app.** Expo can build one from the same code, once there's a paid Apple account.
+- The long scrolling website.
+- Dark theme, several people paying one bill, several expenses in one sentence.
 
 ## Done means
 
-- On a phone, with no sign-up, someone can speak two expenses in Hinglish, fix one by voice and save both.
-- A bill photo becomes items that add up to the printed total, or the app says they don't.
-- Three phones can split that bill by voice, and the shares add up to the exact paisa.
-- A spoken question gets a correct spoken answer.
-- Mic refused, network lost, or Sarvam down: typing still adds an entry by hand.
+- On an Android phone, with no sign-up, someone scans a real bill and splits it without tapping a dish.
+- It asks about whatever they left out, and nothing is saved before everyone's share is on screen.
+- Shares add up to what was paid, to the exact paisa. So do balances after a few bills and payments.
+- Microphone refused, network lost or Sarvam down: the bill can still be split by hand.
+- A judge with no bill to hand can try the sample one.
 
 ## Needed from you
 
-- Approve this plan.
-- 5 photos of real bills and 2 or 3 UPI payment screenshots, with anything private covered.
-- A hosting account for the live link. I'd use Railway or Render.
-- Enough Sarvam credit. New accounts get ₹100.
+- **Your Sarvam key on Railway,** as `SARVAM_API_KEY` in the `app` service's Variables. The account and project are ready.
+- **Limits for the live server, later.** You decided on 2026-12-27 to go without for now. Until there are some, anyone with the APK can spend your Sarvam credit, about ₹3 a bill.
+- **Your Android phone,** plugged in with USB debugging on, while the app is being built.
+- **A few friends** for ten minutes, after step 2. A real person's voice, a noisy room and a real phone are all still untested.
+- **Someone who speaks Tamil** to read the lines on the canvas.
+- **The demo video:** you talking to it, on a real bill.

@@ -1,0 +1,25 @@
+{
+  "name": "paisay-app",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-audio": "~58.0.12",
+    "expo-dev-client": "~58.0.23",
+    "expo-font": "~58.0.12",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "JAVA_HOME=\"${PAISAY_JAVA:-/opt/homebrew/opt/openjdk@17}\" ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\" expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/*.test.ts'"
+  },
+  "private": true
+}

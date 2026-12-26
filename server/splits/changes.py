@@ -335,6 +335,8 @@ class Changes:
         if not person:
             return
         self.draft.people.remove(person)
+        if self.draft.paid_by == person.id:
+            self.draft.paid_by = None
         for item in self.draft.items:
             _remove(item, person.id)
         for extra in [extra for extra in self.draft.extras if person.id in extra.people]:
@@ -344,12 +346,22 @@ class Changes:
 
     # --- Money
 
+    def add_payer(self, reply: Reply) -> None:
+        names = reply.names("paid_by")
+        if len(names) == 1 and not _is_everyone(names[0]) and (payer := self._seat(names[0])):
+            self.draft.paid_by = payer.id
+        elif names:
+            self.ask("I can only note one person who paid. Who should that be?")
+
     def add_money(self, reply: Reply) -> None:
         before = self.draft.model_copy(deep=True)
+        paid = reply.text("paid")
         for said in reply.parts("money", MoneySaid):
-            self._set_extra(said)
+            # "We paid 1500, there was some offer": what was paid already says how much it was
+            if not paid or said.id or said.amount or said.percent:
+                self._set_extra(said)
         follow_lines(before, self.draft)
-        if paid := reply.text("paid"):
+        if paid:
             self._set_paid(paid)
         if reply.missed:
             self.ask(MISSED)

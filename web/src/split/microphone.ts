@@ -10,7 +10,8 @@ export type Listening = {
 };
 
 type Handlers = {
-  words: (text: string) => void;
+  /** Everything up to the last pause, then what's being said now. */
+  words: (before: string, now: string) => void;
   /** Called once, with everything that was heard. */
   end: (text: string) => void;
   problem: (message: string) => void;
@@ -48,7 +49,8 @@ export async function listen(splitId: string, audio: AudioContext, on: Handlers)
   let waiting: ArrayBuffer[] = [];
   let ended = false;
   let giveUp: ReturnType<typeof setTimeout> | undefined;
-  const heard = () => [...parts.keys()].sort((a, b) => a - b).map((part) => parts.get(part)).join(" ").trim();
+  const inOrder = () => [...parts.keys()].sort((a, b) => a - b).map((part) => parts.get(part) ?? "");
+  const heard = () => inOrder().join(" ").trim();
 
   function stopMicrophone() {
     recorder.port.onmessage = null;
@@ -79,7 +81,8 @@ export async function listen(splitId: string, audio: AudioContext, on: Handlers)
     else if (message.problem) end(() => (heard() ? on.end(heard()) : on.problem(message.problem as string)));
     else {
       parts.set(message.part, message.text);
-      on.words(heard());
+      const said = inOrder();
+      on.words(said.slice(0, -1).join(" ").trim(), said.at(-1) ?? "");
     }
   };
   // Dropped halfway: use what was heard so far

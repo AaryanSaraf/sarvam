@@ -23,7 +23,7 @@ from server.splits.changes import Changes
 from server.splits.confirm import amount_paid, confirm, who_left
 from server.splits.draft import ME, Draft, Item, Person
 from server.splits.hearing import Reply
-from server.splits.prompts import BILL, MONEY, WHO, Job, Turn, conversation
+from server.splits.prompts import BILL, MONEY, PAYER, WHO, Job, Turn, conversation
 from server.splits.replies import LANGUAGES
 
 _TOPICS = {
@@ -33,6 +33,10 @@ _TOPICS = {
     "money_asked_about": "Is speaker_said about a discount, tip, cashback or extra charge that "
     "speaker_was_asked already mentions having?",
     "paid": "Does speaker_said state the final amount that was actually paid, as a number?",
+    "payer": "Does speaker_said say who paid the bill for the table, like 'maine pay kiya' or 'Rahul ne bill "
+    "bhara'? It can be someone who isn't in people.",
+    "besides_paying": "Apart from who paid and how much, does speaker_said say anything about dishes, or "
+    "correct how a name is spelled?",
     "bill": "Does the speaker say the bill has a mistake in it, like a wrong price, a wrong count, or a dish "
     "missing or not ordered? Telling who had what is not a mistake in the bill.",
     "one_word_two_items": "Is it unclear which item on the bill the speaker means, because the word they use "
@@ -72,7 +76,7 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
     changes = Changes(draft)
     topic, spoken = _route(draft, replace(turn, earlier=""))
     # "Remove the discount" also sounds like taking something back, but it's about money
-    if topic["undo"] >= 0.7 and max(topic["money"], topic["paid"], topic["bill"]) < LIKELY:
+    if topic["undo"] >= 0.7 and max(topic["money"], topic["paid"], topic["payer"], topic["bill"]) < LIKELY:
         return Understood(changes, spoken or language, "", undo=True)
     # Only when it's needed, because Sarvam-105B gets numbers wrong with more to read. "I had two and
     # those two had one each" points back too, but only within the sentence.
@@ -85,18 +89,25 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
         confirm(changes.draft, draft, turn)
     base = changes.draft.model_copy(deep=True)
 
-    with ThreadPoolExecutor(1) as pool:
-        money = None
+    with ThreadPoolExecutor(2) as pool:
+        money = payer = None
         if max(topic["money"], topic["paid"]) >= LIKELY:
             money = pool.submit(_extract, MONEY, base, turn)
+        # It scores 0.8 or more when they do, and 0.11 or less when they don't
+        if topic["payer"] >= LIKELY:
+            payer = pool.submit(_extract, PAYER, base, turn)
+        # "Rahul" after "Who paid?" also sounds like he had something, or like a new name for someone
+        only_paying = payer and topic["besides_paying"] < 0.4
         question = ""
         # "Split it all equally" doesn't sound like eating. But with money it can be about the tip
         about_who = ("who", "names", "rest") if money else ("who", "names", "rest", "whole")
-        if max(topic[about] for about in about_who) >= LIKELY:
+        if not only_paying and max(topic[about] for about in about_who) >= LIKELY:
             question = _note_who(changes, base, topic, turn, spoken or language)
             question = _without_ids(question, base)
         if money:
             _note_money(changes, money.result(), topic, turn)
+        if payer:
+            changes.add_payer(payer.result())
     return Understood(changes, spoken or language, question)
 
 

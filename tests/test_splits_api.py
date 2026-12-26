@@ -13,6 +13,7 @@ from server import main
 from server.db import engine
 from server.models import Split
 from server.splits import routes
+from server.splits.draft import Draft
 
 ITEMS = [
     {"id": "i1", "name": "Dosa", "quantity": 2, "amount": 200_00, "had": {}},
@@ -42,7 +43,7 @@ def put(client, split, **changes):
 
 
 def test_a_bill_can_be_typed_in(split):
-    assert (split["stage"], split["sums"]["total"], split["next"]) == (
+    assert (split["stage"], split["sums"]["total"], split["next"]["text"]) == (
         "split",
         250_00,
         "Who was there, and who had what?",
@@ -127,10 +128,28 @@ def test_taking_someone_out_by_hand_takes_their_pieces_too(client, split):
     assert after["draft"]["items"][1]["pieces"] == {"me": "2"}
 
 
+def test_only_someone_at_the_table_can_have_paid(client, split):
+    split["draft"]["paid_by"] = "p2"
+    assert put(client, split).status_code == 422
+    split["draft"]["people"].append({"id": "p2", "name": "Rahul", "face": "beard"})
+    draft = put(client, split).json()["draft"]
+    assert (draft["paid_by"], draft["people"][1]["face"]) == ("p2", "beard")
+
+
+@pytest.mark.parametrize("total,stage", [(250_00, "split"), (260_00, "check"), (None, "check")])
+def test_a_bill_is_only_checked_when_it_does_not_add_up(total, stage):
+    assert routes.stage_after_reading(Draft(items=ITEMS, total=total)) == stage
+
+
+def test_a_bill_without_dishes_has_to_be_filled_in():
+    assert routes.stage_after_reading(Draft(total=0)) == "check"
+
+
 def test_what_we_would_ask_next_follows_an_edit(client, split):
     split["draft"]["items"][0]["had"] = {"me": "2"}
     after = put(client, split).json()
-    assert after["next"] == "Who had the Tea?" and after["talk"]["reply"] == ""
+    assert (after["next"]["text"], after["next"]["about"]) == ("Who had the Tea?", ["i2"])
+    assert after["talk"]["reply"] == ""
 
 
 def test_talking_waits_for_the_bill_to_be_checked(client):

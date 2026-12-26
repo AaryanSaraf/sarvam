@@ -1,43 +1,68 @@
-/* Design tokens. Components use these names, never raw colours.
-   light-dark() follows the device, or data-theme on <html> when set. */
+/* Design tokens. Components use these names, never raw colours. Light only in this version.
+   Every text colour here is at least 4.9:1 on the backgrounds it's meant for. */
 :root {
-  color-scheme: dark light;
+  color-scheme: light;
 
-  --background: light-dark(#faf7f0, #191713);
-  /* The card at the top of a page that holds its main number */
-  --well: light-dark(#fbe7b2, #0a0907);
-  --sheet: light-dark(#ffffff, #1f1c18);
-  --raised: light-dark(#f0ebe0, #2c2822);
-  --line: light-dark(#17140f1f, #f3ede11f);
+  --background: #faf7f0;
+  /* Behind the phone, on a wide screen */
+  --desk: #e6dfd0;
+  --sheet: #ffffff;
+  --raised: #f0ebe0;
+  --line: #e4ddcf;
+  /* Dashed lines on anything that's a bill */
+  --tear: #cfc6b4;
 
-  --text: light-dark(#17140f, #f3ede1);
-  --muted: light-dark(#6a6256, #b3aa9b);
+  --text: #17140f;
+  --muted: #6a6256;
 
-  /* What's live right now: listening, today, the amount being heard */
-  --accent: light-dark(#8a5a00, #f0b429);
-  --on-accent: light-dark(#ffffff, #12100d);
-
-  /* The logo coin, the same in both themes */
+  /* You: your voice, the microphone, the main button, the highlighter on a dish */
   --brand: #f0b429;
   --on-brand: #12100d;
+  --on-brand-muted: #4a3807;
 
-  --money-in: light-dark(#0f7a45, #45c486);
-  --money-owed: light-dark(#bf3128, #ff7a70);
+  /* PaiSay: its voice, and the camera */
+  --voice: #12100d;
+  --voice-raised: #2c2822;
+  --on-voice: #f3ede1;
+  --on-voice-muted: #b3aa9b;
 
-  /* Chart series, always used in this order. Checked for colour blindness. */
-  --series-1: light-dark(#257de0, #338ced);
-  --series-2: light-dark(#00b894, #00a888);
-  --series-3: light-dark(#6a4ce2, #9887ef);
-  --series-4: light-dark(#ee7fac, #e24d8b);
+  --money-in: #0f7a45;
+  --money-owed: #bf3128;
+  --focus: #257de0;
+
+  /* Everyone gets a colour, and it stays theirs. The deep one is for their initial and clothes. */
+  --friend-1: #ffd97a;
+  --friend-1-deep: #17140f;
+  --friend-2: #a9ccf7;
+  --friend-2-deep: #1b4b98;
+  --friend-3: #f8bcd2;
+  --friend-3-deep: #991c59;
+  --friend-4: #a5dfc6;
+  --friend-4-deep: #0b5e40;
+  --friend-5: #d2c6fa;
+  --friend-5-deep: #5136b6;
+  --friend-6: #fbc9a4;
+  --friend-6-deep: #8f3909;
+  --friend-7: #b5e0e6;
+  --friend-7-deep: #10606c;
+  --friend-8: #dcd8a0;
+  --friend-8-deep: #58570f;
+
+  /* The portraits */
+  --hair: #1d1712;
+  --skin-1: #dba578;
+  --skin-1-shade: #c08a5e;
+  --skin-2: #c98a5b;
+  --skin-2-shade: #ad7146;
+  --skin-3: #b87547;
+  --skin-3-shade: #a0633a;
+  --skin-4: #a9683d;
+  --skin-4-shade: #8c5330;
+
+  --shadow-paper: 0 1px 2px rgb(23 20 15 / 0.08), 0 10px 30px rgb(23 20 15 / 0.07);
+  --shadow-button: 0 1px 2px rgb(23 20 15 / 0.1), 0 4px 12px rgb(23 20 15 / 0.06);
+  --shadow-phone: 0 2px 6px rgb(23 20 15 / 0.08), 0 30px 80px rgb(23 20 15 / 0.18);
 
   --ease-settle: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }

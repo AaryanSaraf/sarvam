@@ -6,7 +6,7 @@ A money tracker you talk to, in the language you'd say it in. Built with Sarvam 
 
 ## Split a bill by talking
 
-Photograph a bill, check what was read, then say who had what: "Biryani Rahul ki thi, naan sabne ek ek liya, aur 30% off mila tha." You get what each person owes, and can fix anything by tapping it or saying so. It works in English and ten Indian languages.
+Photograph a bill, then say who had what: "Biryani Rahul ki thi, naan sabne ek ek liya, aur 30% off mila tha." It asks about whatever you left out, and who paid. You get what each person owes, and can fix anything by saying so or tapping it. It works in English and ten Indian languages.
 
 | Sarvam product | What it does here |
 | --- | --- |
@@ -53,11 +53,28 @@ npm --prefix web run dev
 
 Open http://localhost:5173.
 
+## Work on the Android app
+
+The app is in `app/`, built with [Expo](https://docs.expo.dev). You need Java 17, Google's [Android command line tools](https://developer.android.com/studio#command-line-tools-only), and an Android phone with USB debugging on.
+
+With the phone plugged in and the server on port 8000:
+
+```bash
+npm --prefix app install
+~/Library/Android/sdk/platform-tools/adb reverse tcp:8000 tcp:8000
+npm --prefix app run android
+```
+
+The first build is slow. After that, `npm --prefix app start` is enough, and saving a file updates the phone. Build again only when you add a native library or change `app/app.json`. If Java 17 isn't from Apple silicon Homebrew, set `PAISAY_JAVA` to its folder.
+
+## Test it
+
 Tests use their own `paisay_test` database:
 
 ```bash
 ./init.sh         # every check that doesn't need Sarvam
 ./init.sh live    # also calls the real Sarvam: about 2 minutes and ₹6 of credit
+npm --prefix app test && npm --prefix app run typecheck
 ```
 
 ## Deploy it

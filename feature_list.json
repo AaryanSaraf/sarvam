@@ -9,16 +9,6 @@
       "evidence": "2026-12-25: 11 server tests and 3 web tests pass. Container built and started; /api/health reports the database up, unknown pages return the app, unknown API paths return 404. Page checked at 375x812 in dark and light."
     },
     {
-      "id": "feat-003",
-      "name": "Theme, sidebar and Home",
-      "description": "The look and the frame every screen sits in, plus Home on sample data, at phone and desktop size in both themes. Done when the user approves the look.",
-      "dependencies": [
-        "feat-001"
-      ],
-      "status": "in-progress",
-      "evidence": "2026-12-26: built and checked in Chrome at 1436 and 375 wide, dark and light: no sideways scroll, no text under 4.5:1 contrast, every link opens. Waiting for the user to approve the look."
-    },
-    {
       "id": "feat-014",
       "name": "Instant Split",
       "description": "One bill, one person talking, no group. Scan a bill, check and correct what was read, then say who had what and any discount, tip, cashback or final amount. Each reply shows how every item is split and what each person owes, all of it correctable by tapping, and asks out loud when something is unclear. Works on localhost first; the live link comes with feat-009.",
@@ -29,9 +19,29 @@
       "evidence": "2026-12-26, all with live Sarvam. ./init.sh live passes, with 60 of 60 sentences understood. 207 real receipt photos read by Document AI: 201 list dishes, and 198 of those add up to the printed total. 73 sentences written for three real bills and not tuned on beforehand: 67 right the first time (21/25, 24/24, 22/24). In Chrome at 375px on the container: two real Indian bills went from photo to a split that adds up to the paisa, one of them from a single spoken explanation. Also checked there: typing, tapping to correct, undo out loud, cashback, amount paid, renaming, blocked microphone, offline, silence, two tabs, wrong files. Not checked: a real person's voice, a noisy room, a real phone. The user hasn't tried it yet. 2026-12-27, quantities reworked: Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: \"no, it was for me and Rahul\" got a needless question, though it was right in runs 3 and 4. Before that work it was 59 of 60; progress.md lists every run, including two that failed on the way. In Chrome at 375px on the final code: the four agreed cases, typed into a real split, gave 1/3 and 2/3, 1/2 each with 3 naan left, 1/2 with 1/4 and 1/4, and a question instead of a negative amount. The new each-or-between question showed too. Not checked: these by voice in the browser, hand edits to a plate counted in pieces beyond the API test, a real phone. 2026-12-27, after a code review of server/splits: 7 problems fixed, each with a test. ./init.sh live passes with 66 of 68 sentences, and both misses asked instead of splitting wrongly; progress.md lists the failed runs on the way. Not checked: these fixes in the browser."
     },
     {
-      "id": "feat-010",
-      "name": "Add entry, Entries and Accounts",
-      "description": "Add, edit and delete expenses, income and transfers by hand, each paid from an account. Saved in Postgres. Home, Entries and Accounts read real data.",
+      "id": "feat-003",
+      "name": "New look for splitting a bill, in the Android app",
+      "description": "The Expo app in app/, starting with one test screen for live voice and all ten scripts on a real phone. Then the design canvas, for real: tokens and fonts, the voice panel, the talking coin, portraits, and the Scan, Bill and Shares screens. The draft knows who paid, and asks if nobody said. Checking the bill is only a step when it doesn't add up. The app opens on scanning a bill. The website in web/ goes once the app does all of this. PLAN.md step 1.",
+      "dependencies": [
+        "feat-001"
+      ],
+      "status": "in-progress",
+      "evidence": "The website (web/) has all of it, which leaves the Android app to do. 2026-12-27: built, replacing the dark look with a sidebar. ./init.sh live passes, with 77 of 79 sentences right, 11 of them new ones about who paid. In headless Chrome at 390x844, with recorded speech as the microphone and a bill photo as the camera: photo to shares by voice, one tap on the mic, the mic opened again by itself twice, it asked who paid, 20% off, and the shares add up to the total. The canvas's own example gives the canvas's amounts. By hand with the microphone blocked: works. Three real receipts (9, 6 and 5 lines) went straight to the bill in about 8s each. Looked at 320, 360 and 390 wide, on its side, and 1440x800. Checked against ui-ux-pro-max and with axe on 13 screens and sheets: nothing left at 320, 390 or 150% text. At 200% text it works, but the bill has little room. Not checked: a real person's voice, a noisy room, a real phone and its camera, a real screen reader."
+    },
+    {
+      "id": "feat-009",
+      "name": "Live server and release APK",
+      "description": "The container running on a public HTTPS address with its own Postgres, and a release APK that uses it. Someone else installs the APK from its link and splits a bill by voice, with no Mac involved. No spending limits for now, the user's choice on 2026-12-27. PLAN.md step 2.",
+      "dependencies": [
+        "feat-003"
+      ],
+      "status": "blocked",
+      "evidence": "Not started, apart from hosting. 2026-12-27: the Railway project is up, and a test deploy of 614cf31 passes its health check, database included, with no public address. Waiting for feat-003 and for the user to add SARVAM_API_KEY on Railway."
+    },
+    {
+      "id": "feat-015",
+      "name": "Faces land as you talk",
+      "description": "The dish being mentioned is highlighted as the words arrive, with no model. At each pause the split is worked out again from everything said so far and shown as a preview. The last preview is what's kept. PLAN.md step 3.",
       "dependencies": [
         "feat-003"
       ],
@@ -39,21 +49,52 @@
       "evidence": ""
     },
     {
-      "id": "feat-011",
-      "name": "Groups by hand",
-      "description": "Groups, people by name, equal, amount, percent and share splits, loans, balances, settling up and invite links. Shares add up to the exact paisa.",
+      "id": "feat-016",
+      "name": "Save, friends and Home",
+      "description": "Saving a split makes an expense with each person's share. Friends are remembered by name, with a colour and a portrait they choose. Home shows what you get back or owe, worked out from expenses and payments. Every save can be undone. PLAN.md step 4.",
       "dependencies": [
-        "feat-010"
+        "feat-003"
       ],
       "status": "not-started",
       "evidence": ""
     },
     {
-      "id": "feat-012",
-      "name": "Analytics",
-      "description": "Running total, periods, by category, by account, biggest expenses.",
+      "id": "feat-004",
+      "name": "Say it",
+      "description": "An expense without a bill, by voice or typing: what it was, how much, who paid and who it's with. It becomes a one-line bill, so corrections work the same way. Home's mic tells an expense from a question, a payback or a new group. At least 27 of 30 spoken expenses in Hindi, Hinglish, Tamil, Telugu, Bengali, Marathi and English come out right, added to tests/live. PLAN.md step 5.",
       "dependencies": [
-        "feat-010"
+        "feat-016"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-011",
+      "name": "Groups and settling up",
+      "description": "Groups of friends, each drawn as a khata, settled in fewer payments than there are people. Payment links open our pay page with a UPI QR code and button. Paid back by saying so. PLAN.md step 6.",
+      "dependencies": [
+        "feat-004"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-007",
+      "name": "Ask it",
+      "description": "A spoken question about a friend or a group gets the right number, spoken back, with the expenses behind it on screen. PLAN.md step 7.",
+      "dependencies": [
+        "feat-011"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-008",
+      "name": "Finish",
+      "description": "A sample bill that opens without sign-up or a scan, checks on real phones, README, demo video, submitted. PLAN.md step 8.",
+      "dependencies": [
+        "feat-009",
+        "feat-016"
       ],
       "status": "not-started",
       "evidence": ""
@@ -65,19 +106,8 @@
       "dependencies": [
         "feat-001"
       ],
-      "status": "not-started",
-      "evidence": ""
-    },
-    {
-      "id": "feat-004",
-      "name": "Say it",
-      "description": "Speak two expenses in Hinglish, see live words, fix one by voice, save both. Typing takes the same path. With the mic refused, the network lost or Sarvam down, an entry can still be added by hand. First version worth submitting.",
-      "dependencies": [
-        "feat-002",
-        "feat-010"
-      ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: its test of real phrases is now part of feat-004, and bills are covered by feat-014."
     },
     {
       "id": "feat-005",
@@ -86,8 +116,8 @@
       "dependencies": [
         "feat-004"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: scanning bills is done in feat-014. UPI payment screenshots are left for later."
     },
     {
       "id": "feat-006",
@@ -97,19 +127,28 @@
         "feat-005",
         "feat-011"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: splitting on several phones is left for later. The pay page moved to feat-011."
     },
     {
-      "id": "feat-007",
-      "name": "Ask it",
-      "description": "A spoken question gets a correct spoken answer, with the entries behind it.",
+      "id": "feat-010",
+      "name": "Add entry, Entries and Accounts",
+      "description": "Add, edit and delete expenses, income and transfers by hand, each paid from an account. Saved in Postgres. Home, Entries and Accounts read real data.",
       "dependencies": [
-        "feat-004",
-        "feat-012"
+        "feat-003"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: the user chose splitting bills over tracking your own spending."
+    },
+    {
+      "id": "feat-012",
+      "name": "Analytics",
+      "description": "Running total, periods, by category, by account, biggest expenses.",
+      "dependencies": [
+        "feat-010"
+      ],
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: part of tracking your own spending."
     },
     {
       "id": "feat-013",
@@ -118,29 +157,8 @@
       "dependencies": [
         "feat-010"
       ],
-      "status": "not-started",
-      "evidence": ""
-    },
-    {
-      "id": "feat-008",
-      "name": "Finish",
-      "description": "Scrolling website, sample month that opens without sign-up, checks on real phones, README with setup steps, demo video.",
-      "dependencies": [
-        "feat-006",
-        "feat-007"
-      ],
-      "status": "not-started",
-      "evidence": ""
-    },
-    {
-      "id": "feat-009",
-      "name": "Live link",
-      "description": "The container running on a public HTTPS address with its own Postgres, per-visitor request limits and a daily Sarvam spending cap.",
-      "dependencies": [
-        "feat-001"
-      ],
-      "status": "blocked",
-      "evidence": "Waiting for the user to create a Railway or Render account."
+      "status": "parked",
+      "evidence": "Parked 2026-12-27: part of tracking your own spending."
     }
   ]
 }

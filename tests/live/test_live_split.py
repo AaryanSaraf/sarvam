@@ -18,7 +18,7 @@ from server.sarvam.bills import read_bill
 from server.sarvam.dictation import dictate
 from server.sarvam.speech import VOICES
 from server.splits.reading import to_draft
-from server.splits.replies import LANGUAGES, in_their_language
+from server.splits.replies import LANGUAGES, in_their_language, rupees
 from server.splits.sums import work_out
 
 BILLS = Path(__file__).parent / "bills"
@@ -83,7 +83,7 @@ def test_a_bill_is_scanned_and_split_by_voice(client):
     split = client.get(path).json()
     assert (split["problem"], split["draft"]["place"]) == (None, "SPICE COURTYARD")
     assert split["sums"]["lines_total"] == split["draft"]["total"] == 1764_00
-    client.put(path, json={"version": split["version"], "draft": split["draft"], "stage": "split"})
+    assert split["stage"] == "split", "it adds up, so there's nothing to check"
 
     heard, partials = dictated(client, path, sound)
     assert partials > 3, "words should show up while they're being said"
@@ -101,9 +101,16 @@ def test_a_bill_is_scanned_and_split_by_voice(client):
     assert voice.headers["content-type"] == "audio/mpeg" and len(voice.content) > 10_000
 
     after = say(client, path, "baaki sab teeno ne barabar baanta")
-    assert (after["sums"]["unassigned"], after["talk"]["topic"]) == (0, "done")
-    assert sum(person["amount"] for person in after["sums"]["people"]) == 1587_60
+    assert (after["sums"]["unassigned"], after["talk"]["topic"]) == (0, "payer")
+    shares = {person["id"]: person["amount"] for person in after["sums"]["people"]}
+    assert sum(shares.values()) == 1587_60
 
+    done = say(client, path, "maine diya")
+    assert (done["draft"]["paid_by"], done["talk"]["topic"]) == ("me", "done")
+    assert done["talk"]["changed"] == ["payer"]
+    assert rupees(1587_60 - shares["me"]) in done["talk"]["reply"], done["talk"]["reply"]
+
+    client.post(f"{path}/undo")
     before = client.post(f"{path}/undo").json()
     assert before["draft"] == split["draft"] and before["talk"]["reply"] == ""
 
@@ -253,6 +260,8 @@ def test_money_off_that_is_too_much_is_only_asked_about_once(client):
     split = say(client, path, "I got 150 cashback on my card, only for me")
     assert split["talk"]["topic"] == "over"
     split = say(client, path, "yes, it was 150, only for me")
+    assert split["talk"]["topic"] == "payer", split["talk"]["reply"]
+    split = say(client, path, "no idea")
     assert split["talk"]["topic"] == "done", split["talk"]["reply"]
     assert "₹100" in split["talk"]["reply"]
     assert sorted(one["amount"] for one in split["sums"]["people"]) == [0, 300_00]

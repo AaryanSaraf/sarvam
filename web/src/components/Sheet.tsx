@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { mainButton } from "./buttons";
 
 /** Resolves to what went wrong, or "" once it's saved. */
 export type Saving = Promise<string>;
@@ -21,7 +22,8 @@ export function Sheet({
 }: {
   title: string;
   save?: string;
-  onSave: () => Saving | undefined;
+  /** Without it there's nothing to save, only to look at. */
+  onSave?: () => Saving | undefined;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -39,8 +41,10 @@ export function Sheet({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const saving = busy ? undefined : onSave();
+    const saving = busy ? undefined : onSave?.();
     if (saving) finish(saving);
+    // Straight to the first thing to fix, once it's marked
+    else setTimeout(() => dialog.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
   }
 
   async function finish(saving: Saving) {
@@ -60,18 +64,18 @@ export function Sheet({
         pressedOutside.current = event.target === dialog.current;
       }}
       onClick={(event) => pressedOutside.current && event.target === dialog.current && dialog.current.close()}
-      className="mx-auto mt-auto max-h-[88dvh] w-full max-w-lg scroll-pb-24 overflow-y-auto overscroll-contain rounded-t-sheet bg-sheet text-text transition-[translate,opacity] duration-300 ease-(--ease-sheet) backdrop:bg-black/60 starting:translate-y-12 starting:opacity-0 sm:mb-auto sm:rounded-sheet"
+      className="mx-auto mt-auto max-h-[88dvh] w-full max-w-105 scroll-pb-24 overflow-y-auto overscroll-contain rounded-t-sheet bg-sheet text-text transition-[translate,opacity] duration-300 ease-(--ease-sheet) backdrop:bg-voice/50 starting:translate-y-12 starting:opacity-0 sm:mb-auto sm:rounded-sheet"
     >
       <form onSubmit={submit} className="px-5 pt-5" noValidate>
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id={titleId} className="min-w-0 pt-1.5 text-2xl/8 font-semibold tracking-tight break-words">
+          <h2 id={titleId} className="min-w-0 pt-1.5 text-2xl/8 font-bold tracking-tight break-words">
             {title}
           </h2>
           <button
             type="button"
             onClick={() => dialog.current?.close()}
             aria-label="Close"
-            className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-text"
+            className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-text active:bg-raised"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -83,13 +87,11 @@ export function Sheet({
               {problem}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="h-13 w-full rounded-full bg-text text-lg font-medium text-background hover:opacity-85 disabled:opacity-50"
-          >
-            {save}
-          </button>
+          {onSave && (
+            <button type="submit" disabled={busy} className={mainButton}>
+              {save}
+            </button>
+          )}
         </div>
       </form>
     </dialog>
@@ -184,4 +186,4 @@ export function Choice<T extends string>({
 
 /** A label around a radio button or checkbox. */
 export const pill =
-  "flex h-11 cursor-pointer items-center rounded-full bg-raised px-4 font-medium has-checked:bg-text has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent";
+  "flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full bg-raised px-4 pt-0.5 font-medium active:bg-tear has-checked:bg-text has-checked:text-background has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus";

@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "PaiSay",
+    "slug": "paisay",
+    "scheme": "paisay",
+    "version": "1.0.0",
+    "platforms": ["android"],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "app.paisay",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-audio",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              { "fontFamily": "Anek Latin", "path": "./assets/fonts/AnekLatin.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Latin Wide", "fontDefinitions": [{ "path": "./assets/fonts/AnekLatinWide.ttf", "weight": 700 }] },
+              { "fontFamily": "Anek Devanagari", "path": "./assets/fonts/AnekDevanagari.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Bangla", "path": "./assets/fonts/AnekBangla.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Gurmukhi", "path": "./assets/fonts/AnekGurmukhi.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Gujarati", "path": "./assets/fonts/AnekGujarati.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Odia", "path": "./assets/fonts/AnekOdia.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Tamil", "path": "./assets/fonts/AnekTamil.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Telugu", "path": "./assets/fonts/AnekTelugu.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Kannada", "path": "./assets/fonts/AnekKannada.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] },
+              { "fontFamily": "Anek Malayalam", "path": "./assets/fonts/AnekMalayalam.ttf", "fontDefinitions": [{ "weight": 400 }, { "weight": 600 }, { "weight": 700 }] }
+            ]
+          }
+        }
+      ]
+    ]
+  }
+}

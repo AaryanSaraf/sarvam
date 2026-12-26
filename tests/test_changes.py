@@ -328,6 +328,35 @@ def test_someone_who_was_not_there_takes_only_their_own_cashback():
     assert [(extra.id, extra.people) for extra in changes.draft.extras] == [("x2", ["p3"])]
 
 
+def paid_by(draft, *names):
+    changes = Changes(draft)
+    changes.add_payer(Reply({"paid_by": list(names)}))
+    return changes
+
+
+@pytest.mark.parametrize("name,payer", [("Me", "me"), ("rahul", "p2")])
+def test_who_paid_is_kept(name, payer):
+    assert paid_by(table(), name).draft.paid_by == payer
+
+
+def test_someone_who_paid_without_eating_gets_a_seat():
+    draft = paid_by(table(), "Tara").draft
+    assert (draft.people[-1].name, draft.paid_by) == ("Tara", "p4")
+
+
+@pytest.mark.parametrize("names", [("Me", "Rahul"), ("everyone",)])
+def test_two_people_paying_asks_for_one(names):
+    changes = paid_by(table(), *names)
+    assert changes.draft == table()
+    assert changes.problems == ["I can only note one person who paid. Who should that be?"]
+
+
+def test_someone_who_was_not_there_did_not_pay():
+    draft = table()
+    draft.paid_by = "p2"
+    assert who(draft, left=["Rahul"]).draft.paid_by is None
+
+
 def test_only_a_shared_plate_grows_when_someone_did_not_have_it():
     before = table(i1={"me": THIRD, "p2": THIRD, "p3": THIRD}, i2={"me": 2, "p2": 2})
     changes = who(before, not_had=[{"item": "i1", "people": ["Me"]}, {"item": "i2", "people": ["Me"]}])
@@ -386,6 +415,13 @@ def test_removing_a_printed_charge_lowers_the_total():
 def test_money_without_a_usable_size_asks(bad):
     changes = money(table(), money=[bad])
     assert changes.draft.extras == [] and changes.problems
+
+
+def test_an_offer_of_no_size_is_covered_by_what_was_paid():
+    offer = {"kind": "discount", "name": "Zomato"}
+    changes = money(table(), money=[offer], paid="400")
+    assert (changes.draft.paid, changes.draft.extras, changes.problems) == (400_00, [], [])
+    assert money(table(), money=[offer]).problems == ["How much was the discount?"]
 
 
 @pytest.mark.parametrize("said,kept", [("450", 450_00), ("4", None), ("90000", None), ("lots", None)])

@@ -1,38 +1,59 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { quietButton, row } from "../components/buttons";
+import { Face } from "../components/Face";
 import { rupees } from "../money";
 import type { Item, View } from "./api";
-import { extraName } from "./names";
-import { show } from "./units";
+import { called, extraName, whoHad } from "./names";
+import { isMoreThanOne, show } from "./units";
 
 /** Something on the bill to look at or change. Without an id, a new one. */
-export type Opened = { what: "item" | "extra" | "person"; id?: string } | { what: "total" | "paid" | "place" };
+export type Opened =
+  | { what: "item" | "extra" | "person"; id?: string }
+  | { what: "total" | "paid" | "payer" | "place" };
 
-/** The bill, with everyone's name written next to what they had. Every line opens to be changed. */
-export function Bill({ view, onOpen }: { view: View; onOpen: (opened: Opened) => void }) {
-  const { draft, sums, stage, talk } = view;
+const MOST_FACES = 4;
+
+/** The bill, with faces on what each person had. Nothing here has to be tapped, but every line opens
+ * to be fixed by hand. */
+export function Bill({ view, photo, onOpen }: { view: View; photo?: ReactNode; onOpen: (opened: Opened) => void }) {
+  const { draft, sums, stage, talk, next } = view;
   const checking = stage === "check";
-  const changed = new Set(talk.changed);
+  const amounts = Object.fromEntries(sums.extras.map((extra) => [extra.id, extra.amount]));
+  const payer = draft.people.find((person) => person.id === draft.paid_by);
   // Before anyone has said anything, asking on every line is only noise
   const hasBegun = draft.items.some((item) => Object.keys(item.had).length);
-  const amounts = Object.fromEntries(sums.extras.map((extra) => [extra.id, extra.amount]));
+  // What we're asking about, or else what the last thing they said changed
+  const asking = hasBegun && talk.topic !== "unclear" ? next.about : [];
+  const marked = new Set(asking.length ? asking : talk.changed);
+
+  const list = useRef<HTMLUListElement>(null);
+  const markedNow = [...marked].join();
+  useEffect(() => {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const line = markedNow && list.current?.querySelector("[data-marked]");
+    if (line) line.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
+  }, [markedNow]);
 
   return (
-    <section aria-label="The bill" className="torn rounded-t-sheet bg-sheet pt-2 pb-6">
-      {checking && (
-        <Line onClick={() => onOpen({ what: "place" })} name={draft.place || "Name of the place"} faint={!draft.place} />
-      )}
-      <ul>
+    <section aria-label="The bill" className="mx-3 min-h-full rounded-t-paper bg-sheet px-4 pt-1 pb-24 shadow-paper">
+      <ul ref={list}>
+        {checking && (
+          <Line onClick={() => onOpen({ what: "place" })} name={draft.place || "Name of the place"} faint={!draft.place} />
+        )}
         {draft.items.map((item) => (
           <Line
             key={item.id}
             onClick={() => onOpen({ what: "item", id: item.id })}
-            quantity={item.quantity}
-            name={item.name}
+            name={item.quantity > 1 ? `${item.quantity} ${item.name}` : item.name}
             amount={rupees(item.amount)}
-            changed={changed.has(item.id)}
-          >
-            {hasBegun && !checking && <WhoHadIt item={item} view={view} />}
-          </Line>
+            marked={marked.has(item.id)}
+            detail={
+              !checking &&
+              (whoHad(item, draft.people) || (marked.has(item.id) && <span className="text-text">Nobody yet</span>))
+            }
+            problem={tooMany(item, view)}
+            faces={!checking && <Faces item={item} view={view} />}
+          />
         ))}
         {draft.extras.map((extra) => (
           <Line
@@ -40,17 +61,13 @@ export function Bill({ view, onOpen }: { view: View; onOpen: (opened: Opened) =>
             onClick={() => onOpen({ what: "extra", id: extra.id })}
             name={extraName(extra)}
             amount={rupees(amounts[extra.id] ?? 0)}
-            changed={changed.has(extra.id)}
+            marked={marked.has(extra.id)}
+            detail={
+              extra.people.length > 0 &&
+              `Only ${draft.people.filter(({ id }) => extra.people.includes(id)).map(called).join(", ")}`
+            }
             faint
-          >
-            {extra.people.length > 0 && (
-              <Names>
-                {extra.people.map((id) => (
-                  <Name key={id}>{draft.people.find((person) => person.id === id)?.name}</Name>
-                ))}
-              </Names>
-            )}
-          </Line>
+          />
         ))}
         {!checking && amounts.billgap !== undefined && (
           <Line
@@ -65,117 +82,125 @@ export function Bill({ view, onOpen }: { view: View; onOpen: (opened: Opened) =>
             onClick={() => onOpen({ what: "paid" })}
             name={`Paid ${rupees(draft.paid)} in the end`}
             amount={rupees(amounts.paidgap ?? 0)}
-            changed={changed.has("paidgap")}
+            marked={marked.has("paidgap")}
             faint
           />
         )}
-        {checking ? (
+        {payer && (
+          <Line
+            onClick={() => onOpen({ what: "payer" })}
+            name={`${called(payer)} paid`}
+            marked={marked.has("payer")}
+            faces={<Face person={payer} className="size-7.5" />}
+            faint
+          />
+        )}
+        {checking && (
           <Line
             onClick={() => onOpen({ what: "total" })}
             name="Total on the bill"
             amount={draft.total === null ? "Add" : rupees(draft.total)}
-            strong
           />
-        ) : (
-          <li className="flex gap-3 px-5 py-3 text-lg/6 font-semibold">
-            <span className="w-5" />
-            <span className="flex-1">Total</span>
-            <span className="tabular-nums">{rupees(sums.total)}</span>
-          </li>
         )}
       </ul>
-      <div className="flex flex-wrap gap-2 px-5 pt-3 pb-2">
-        {!checking && <Add onClick={() => onOpen({ what: "person" })}>Add someone</Add>}
-        <Add onClick={() => onOpen({ what: "item" })}>Add an item</Add>
+      <div className={`flex flex-wrap gap-2 pt-5 ${draft.items.length ? "" : "hidden"}`}>
+        <Add onClick={() => onOpen({ what: "item" })}>Add a dish</Add>
         <Add onClick={() => onOpen({ what: "extra" })}>{checking ? "Add a tax or discount" : "Add a discount or tip"}</Add>
+        {!checking && <Add onClick={() => onOpen({ what: "person" })}>Add someone</Add>}
+        {!checking && !payer && draft.people.length > 1 && <Add onClick={() => onOpen({ what: "payer" })}>Who paid?</Add>}
         {!checking && draft.paid === null && <Add onClick={() => onOpen({ what: "paid" })}>Set the amount paid</Add>}
+        {photo}
       </div>
     </section>
   );
 }
 
+function tooMany(item: Item, view: View): string | undefined {
+  const over = view.sums.items.find((one) => one.id === item.id)?.over ?? "0";
+  return over === "0" ? undefined : `${show(over)} too many`;
+}
+
 function Line({
   onClick,
-  quantity,
   name,
   amount,
-  changed,
+  detail,
+  problem,
+  faces,
+  marked,
   faint,
-  strong,
-  children,
 }: {
   onClick: () => void;
-  quantity?: number;
   name: string;
   amount?: string;
-  changed?: boolean;
+  detail?: ReactNode;
+  problem?: string;
+  faces?: ReactNode;
+  marked?: boolean;
   faint?: boolean;
-  strong?: boolean;
-  children?: ReactNode;
 }) {
-  const Outer = amount === undefined ? "div" : "li";
   return (
-    <Outer>
-      <button type="button" onClick={onClick} className="group block w-full px-5 text-left -outline-offset-2 hover:bg-raised/50">
-        <span
-          className={`flex min-h-12 flex-col justify-center border-b py-3 transition-colors duration-700 ${changed ? "border-accent" : "border-line"}`}
-        >
-          <span className={`flex gap-3 text-lg/6 ${strong ? "font-semibold" : faint ? "text-muted" : "font-medium"}`}>
-            <span className="w-5 shrink-0 font-normal text-muted tabular-nums">{quantity}</span>
-            <span className="min-w-0 flex-1 break-words">{name}</span>
-            <span className="tabular-nums">{amount}</span>
+    <li data-marked={marked || undefined} className="scroll-mb-16 border-b border-dashed border-tear last:border-0">
+      <button
+        type="button"
+        onClick={onClick}
+        className={`${row} flex w-full flex-wrap items-center gap-x-2.5 gap-y-1.5 py-1.5 ${faint ? "min-h-11 text-muted" : "min-h-14.5"}`}
+      >
+        {/* With large text or a narrow phone, the faces go under the name instead of squeezing it */}
+        <span className="min-w-0 flex-[1_1_5.5rem]">
+          <span className={`block break-words ${faint ? "" : "text-lg/6 font-semibold"}`}>
+            <span className={marked ? "marked text-text" : ""}>{name}</span>
           </span>
-          {children}
+          {detail && <span className="block text-[0.9375rem]/5 text-pretty text-muted">{detail}</span>}
+          {problem && <span className="block text-[0.9375rem]/5 text-money-owed">{problem}</span>}
+        </span>
+        <span className="ml-auto flex items-center gap-2.5">
+          {faces}
+          {amount && (
+            <span className={`min-w-12 text-right tabular-nums ${faint ? "" : "text-lg/6 font-semibold"}`}>{amount}</span>
+          )}
         </span>
       </button>
-    </Outer>
+    </li>
   );
 }
 
-function WhoHadIt({ item, view }: { item: Item; view: View }) {
-  const { people } = view.draft;
-  const { left = "0", over = "0" } = view.sums.items.find((one) => one.id === item.id) ?? {};
-  const shares = people.flatMap((person) => {
-    const units = item.had[person.id];
-    return units ? [{ ...person, units }] : [];
-  });
-  const [first] = shares;
-  const everyone = people.length > 2 && shares.length === people.length && shares.every(({ units }) => units === first?.units);
-
+function Faces({ item, view }: { item: Item; view: View }) {
+  const having = view.draft.people.filter((person) => item.had[person.id]);
+  const shown = having.length > MOST_FACES ? having.slice(0, MOST_FACES - 1) : having;
+  const others = having.length - shown.length;
   return (
-    <Names>
-      {everyone && first ? (
-        <Name>
-          Everyone <span className="text-muted">{show(first.units)} each</span>
-        </Name>
-      ) : (
-        shares.map(({ id, name, units }) => (
-          <Name key={id}>
-            {name} {(item.quantity > 1 || units !== "1") && <span className="text-muted">{show(units)}</span>}
-          </Name>
-        ))
-      )}
-      {left !== "0" && (
-        <span className="rounded-full border border-dashed border-accent px-2.5 py-px text-accent">
-          {shares.length ? `${show(left)} left` : "Who had this?"}
+    <span className="flex shrink-0" aria-hidden="true">
+      {shown.map((person, i) => {
+        const units = item.had[person.id] ?? "0";
+        const counted = item.quantity > 1 && isMoreThanOne(units);
+        return (
+          <span
+            key={person.id}
+            className={`relative animate-land rounded-full ring-2 ring-sheet ${counted ? "z-1 mr-1" : i ? "-ml-1.5" : ""}`}
+            style={{ animationDelay: `${i * 60}ms` }}
+          >
+            <Face person={person} className="size-7.5" />
+            {counted && (
+              <span className="absolute -right-1 -bottom-1 min-w-4 rounded-full bg-text px-1 pt-px text-center text-xs/4 font-bold text-sheet">
+                {show(units)}
+              </span>
+            )}
+          </span>
+        );
+      })}
+      {others > 0 && (
+        <span className="z-1 -ml-1.5 flex size-7.5 items-center justify-center rounded-full bg-raised pt-0.5 text-sm font-bold ring-2 ring-sheet">
+          +{others}
         </span>
       )}
-      {over !== "0" && <span className="py-px text-money-owed">{show(over)} too many</span>}
-    </Names>
+    </span>
   );
-}
-
-function Names({ children }: { children: ReactNode }) {
-  return <span className="mt-1.5 ml-8 flex flex-wrap gap-1.5">{children}</span>;
-}
-
-function Name({ children }: { children: ReactNode }) {
-  return <span className="max-w-full truncate rounded-full bg-raised px-2.5 py-0.5">{children}</span>;
 }
 
 function Add({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <button type="button" onClick={onClick} className="h-11 rounded-full bg-raised px-4 font-medium hover:opacity-80">
+    <button type="button" onClick={onClick} className={quietButton}>
       {children}
     </button>
   );

@@ -3,20 +3,23 @@ import { getReply, inWords, type View } from "./api";
 import { type Listening, listen } from "./microphone";
 
 /** starting: waiting for the microphone. finishing: waiting for the last words. */
-type Phase = "idle" | "starting" | "listening" | "finishing" | "thinking" | "speaking";
+export type Phase = "idle" | "starting" | "listening" | "finishing" | "thinking" | "speaking";
 
 const QUIET_AFTER_WORDS = 3000;
 const QUIET_FROM_THE_START = 12_000;
+const NOTHING = { before: "", now: "" };
 const mutedKey = "paisay-replies-muted";
 
 /** The conversation: listen, send what was said, speak the answer, and listen again if it was a question. */
 export function useTalk(splitId: string, say: (text: string) => Promise<View | undefined>) {
   const [phase, setPhase] = useState<Phase>("idle");
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(NOTHING);
   const [problem, setProblem] = useState("");
   const [unsent, setUnsent] = useState("");
   const [sound, setSound] = useState<AnalyserNode>();
   const [muted, setMuted] = useState(() => stored());
+  // Whether the last answer was only shown
+  const [isSilent, setIsSilent] = useState(false);
 
   const audio = useRef<AudioContext>(undefined);
   const listening = useRef<Listening>(undefined);
@@ -48,7 +51,7 @@ export function useTalk(splitId: string, say: (text: string) => Promise<View | u
   /** `asked` when it's opening by itself after a question, so silence isn't a problem to report. */
   async function start(asked = false) {
     const mine = reset();
-    setWords("");
+    setWords(NOTHING);
     setUnsent("");
     setPhase("starting");
     const isCurrent = () => mine === turn.current;
@@ -57,9 +60,9 @@ export function useTalk(splitId: string, say: (text: string) => Promise<View | u
       // Has to begin inside the tap, or phones won't play the reply later
       await audio.current.resume();
       const opened = await listen(splitId, audio.current, {
-        words(text) {
+        words(before, now) {
           if (!isCurrent()) return;
-          setWords(text);
+          setWords({ before, now });
           finishWhenQuiet(QUIET_AFTER_WORDS);
         },
         end(text) {
@@ -94,7 +97,7 @@ export function useTalk(splitId: string, say: (text: string) => Promise<View | u
 
   async function submit(text: string, spoken = false) {
     const mine = reset();
-    setWords(text);
+    setWords({ before: "", now: text });
     setPhase("thinking");
     const view = await say(text);
     if (mine !== turn.current) return;
@@ -104,6 +107,7 @@ export function useTalk(splitId: string, say: (text: string) => Promise<View | u
       return;
     }
     setUnsent("");
+    setIsSilent(!spoken || muted);
     if (!spoken || muted || !view.talk.reply) {
       setPhase("idle");
       return;
@@ -169,7 +173,7 @@ export function useTalk(splitId: string, say: (text: string) => Promise<View | u
     };
   }, []);
 
-  return { phase, words, problem, unsent, sound, muted, start: () => start(), finish, cancel, submit, toggleMuted };
+  return { phase, words, problem, unsent, sound, muted, isSilent, start: () => start(), finish, cancel, submit, toggleMuted };
 }
 
 export type Talking = ReturnType<typeof useTalk>;

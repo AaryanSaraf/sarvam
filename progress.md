@@ -5,15 +5,16 @@
 
 ## Current State
 
-- **Active feature:** feat-014, Instant Split. Built and tested with live Sarvam calls. The user is trying it on localhost, then it gets deployed.
-- **Waiting for the user:** approval of the look in feat-003 (Home still runs on `web/src/sample.ts`).
-- **Works now:** Instant Split at `/split`, Home at phone and desktop size in both themes, guest ledgers, a health check, and the container. Every other screen shows "This screen isn't built yet".
+- **Active feature:** feat-003, the new look for splitting a bill, plus who paid. The server and the website have all of it. The Android app in `app/` is what's left, now that the user has decided PaiSay is an Android app.
+- **The plan changed on 2026-12-27.** PaiSay is now a bill splitter you talk to, on the lines of Splitfast. `PLAN.md` is rewritten around the [design canvas](https://claude.ai/artifact/PzJpkveQYV14rMbXNxjw7b), which the user chose. Tracking your own spending is parked.
+- **Waiting for the user:** trying it (feat-014 and feat-003), and Railway.
+- **Works now, on the website:** it opens on scanning a bill, and goes through the bill to everyone's share, all by voice or all by hand. Also guest ledgers, a health check, and the container. The old Home, sidebar and sample numbers are gone.
 
 ## Instant Split: live results
 
 | What | Result on 2026-12-26 and 27 |
 | --- | --- |
-| `./init.sh live` | Passes, after the review of 2026-12-27. 66 of 68 sentences, half of them within 0.5s, slowest 1.3s. Both misses asked a question, and neither gave a wrong split: "no, it was for me and Rahul", and "naan maine do khaye, un dono ne ek ek". |
+| `./init.sh live` | Passes, with who paid added. 77 of 79 sentences, half of them within 0.5s, slowest 1.1s. Both misses asked a question, and neither gave a wrong split: "naan maine do khaye, un dono ne ek ek", and "Priya paid 1500, there was some Zomato offer". |
 | The same, on the code before quantities were reworked | 59 of 60. Missed "Rahul ate 60 percent of the biryani and I had the rest" |
 | Sentences not seen before, on three real bills | 67 of 73 right the first time (21/25, 24/24, 22/24) |
 | Real receipt photos | 198 of the 201 that list dishes add up. About 4s each |
@@ -35,6 +36,10 @@
 | 9 | Passed, 67 of 68. The lime soda was still wrong, because the Prism question had been measured without the app's real context. Fixed, then right 10 of 10 |
 | 10 | Passed, 66 of 68, as in the table above. One live test, for a discount that's too much, was added after it and run on its own |
 
+| | **After who paid was added, with 11 sentences about it** |
+| 11 | Passed, 78 of 79. Missed "un dono ne ek ek" |
+| 12 | Passed, 77 of 79, as in the table above. Only the wording of a reply changed since run 11 |
+
 The original 60 sentences are the ones we tuned on, so 67 of 73 is the more honest number. Most of those misses were fixed afterwards.
 
 The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and aren't ours to publish. Reading one costs about Rs 1. Of the three that don't add up, two don't on paper either, and one had its total misread. Six more are card slips with no dishes, and the app says so.
@@ -45,6 +50,8 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - "I had one lime soda", without "too", when Rahul already had it, sometimes moves it to the speaker and sometimes asks.
 - "I had 2 naan", then "Rahul and I also shared one" replaces the 2 or asks, instead of adding.
 - Whether a dish comes as a plate of pieces is Prism's guess from its name. A brownie counts as sliced, so it can ask one question too many.
+- "Priya paid 1500, there was some Zomato offer" sometimes asks if the offer was a discount, a tip or cashback.
+- One person pays. "Rahul and I paid half each" gets "I can only note one person who paid."
 - "I'll pay for Tara's burger" is noted as Tara having it.
 - Percentages for some and "we split the rest" in one sentence can come out wrong.
 - Sharing some of a line, when Sarvam-105B hears it as all of them: "do naan hum teeno ne baant ke khaye" gives everyone 4/3, and "நானும் Rahul-உம் ஒரு கோக் ஷேர் பண்ணோம்" shares all 3 Coke. Prism agrees with it, so nothing is asked. The Hindi "एक कोक मैंने और राहुल ने मिलकर पी" is asked about.
@@ -56,29 +63,34 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - Sarvam-105B gives slightly different answers to the same sentence, even at temperature 0. Repeat a sentence several times before calling it fixed.
 - Each sentence takes about 1.3 calls to Sarvam-105B and 2.5 to Prism. On pay as you go that's about 45 sentences a minute across everyone.
 
-**Not tested:** a real person's voice, a noisy room, a real phone.
+**Not tested:** a real person's voice, a noisy room, a real phone and its camera, a real screen reader.
 
 ## What's Next
 
-1. feat-014: fix whatever the user finds on localhost. The container on port 8000 needs `docker compose up --build` to get the quantities work.
-2. feat-009: the live link. It needs per-visitor limits and a daily spending cap, and phones only allow the microphone over HTTPS.
-3. feat-010: Add entry, Entries and Accounts, saved in Postgres. Home then drops the sample data.
-4. feat-011: Groups. feat-002, 005 and 006 can reuse much of `server/sarvam` and `server/splits`.
+The order and dates are in `PLAN.md`, under "Order of work".
+
+1. feat-003 in the Android app. The website's screens are the working reference: same server calls, and the turns of the conversation are in `web/src/split/useTalk.ts`. Also fix whatever the user finds when they try it.
+2. feat-009: the live server and release APK, as soon as Railway is ready. No spending limits for now.
+3. feat-015: faces land as you talk.
+4. feat-016, then feat-004, 011, 007 and 008.
+
+The container on port 8000 needs `docker compose up --build` to show the new website. Its screens don't work with the old server.
 
 ## Blockers
 
-- **Live link:** needs a Railway or Render account.
+- **Live server:** needs the user to add `SARVAM_API_KEY` on Railway. The project `paisay` was set up on 2026-12-27, on the trial ($5 or 30 days, no card). It has `app` and `Postgres`, both in Singapore, and a health check on `/api/health`. `app` runs a test deploy of `614cf31`, healthy, with no public address. Sarvam's server answers from there, but no real call has been made. To deploy, use `railway up --service app`, which uploads the folder as it is, uncommitted work included. Railway ignored a `railway.json`, so settings go through `railway environment edit`, as JSON on stdin.
 - **Realistic tests:** voice notes from real people. Bill photos are covered.
 
 ## Decisions
 
-- **Similar look to Rupya, our own code and artwork.** The user chose this knowing Rupya's terms. PLAN.md lists what we keep and what we change.
+- **Splitfast's flow, our own look, drawings and code.** The user's choice on 2026-12-27, replacing the look based on Rupya. Splitfast's terms forbid copying it, so its frames stay out of this repo.
+- **Nothing to tap in "who had what".** The user's rule, 2026-12-27. Tapping a dish to fix it by hand stays as a fallback.
+- **One phone, light theme, phone layout** in this version. `PLAN.md` lists what's parked.
 - **FastAPI and React, not one language.** Sarvam's Python SDK covers all five products we use.
 - **Postgres on port 5433,** so it doesn't clash with one already on 5432.
-- **First sketch of Home and Listening** is `docs/main-screen-sketch.png`, made for the hackathon form. It's a starting point for feat-003; the user hasn't approved it as the design yet.
+- **No spending limits on the live server for now.** The user's choice, 2026-12-27. Until there are some, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
+- **Who paid is one person,** asked together with "was there a discount?" and at most once more.
 - **The app is called PaiSay.** The user picked it on 2026-12-25, replacing Bolkhata. It hasn't been checked for availability. The local database, its login and the test database were renamed to match, in place, with the data kept.
-
-- **Screens before voice.** The user asked on 2026-12-25 to match Rupya's screens first with our own theme, and agreed the order in PLAN.md on 2026-12-26. `docs/screens.md` lists every screen from their recording.
 
 - **Sarvam is never faked in tests.** The user's rule, 2026-12-26: only live calls show real failures.
 - **Prism decides, Sarvam-105B only copies.** 105B turns a sentence into names and numbers. Prism decides what the sentence is about, confirms each change, and scores the shares. Code does the sums. The same split between understanding and logic is used by [Rasa CALM](https://rasa.com/docs/learn/concepts/calm/), [LiveKit's drive-thru agent](https://github.com/livekit/agents/tree/main/examples/drive_thru) and [SignalWire's](https://github.com/signalwire-demos/holyguacamole).
@@ -101,7 +113,15 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - One Dictate vocabulary word over 64 characters gets all the settings refused.
 - Document AI charges by the page and reads up to 500, so PDFs are limited to 5.
 
+## Screen lessons
+
+- Each turn of the conversation swaps the buttons in the voice panel, so keyboard focus has to be moved on (`useKeptFocus` in `VoicePanel.tsx`). A new screen puts it on its title.
+- A screen reader only hears about text that changes inside an area that was already there. Replies PaiSay says out loud aren't announced as well, because the microphone may be open by then.
+- Phones have no hover. Anything that can be pressed needs an `active:` style.
+- Check large text with Chrome's own font size setting (`Page.setFontSizes`). Setting it on `<html>` skips the media queries.
+- Mute any browser used for testing: PaiSay talks.
+
 ## Notes for the Next Session
 
 - `tables.db` is left over from the old app and isn't in git. It holds friends' names. Don't delete it without asking.
-- Files to read first: `PLAN.md`, `docs/screens.md`, `web/src/App.tsx`.
+- Files to read first: `PLAN.md`, the design canvas, `web/src/split/`, `server/splits/understand.py`. `docs/screens.md` is only for the parked money tracker.
