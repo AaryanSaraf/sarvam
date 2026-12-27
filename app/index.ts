@@ -1,5 +1,5 @@
 import { registerRootComponent } from "expo";
 
-import { TestScreen } from "./src/TestScreen";
+import { App } from "./src/App";
 
-registerRootComponent(TestScreen);
+registerRootComponent(App);
