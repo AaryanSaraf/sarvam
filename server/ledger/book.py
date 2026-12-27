@@ -18,8 +18,8 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from server.days import today
 from server.ledger.balances import NO_GROUP, Paid, Reason, Spent, nets, settle_group, why, with_me
-from server.ledger.days import today
 from server.ledger.people import Someone, friends_of, shown, someone
 from server.models import Expense, ExpenseShare, Friend, Group, GroupMember, Payment, User
 from server.splits.draft import ME, Category, Face
@@ -85,15 +85,18 @@ class Transfer(BaseModel):
     amount: int
 
 
-class GroupExpense(BaseModel):
+class ExpenseRow(BaseModel):
     split: uuid.UUID
     what: str
     category: Category
     day: date
-    paid_by: str
+    payer: str
+    """Their name, or "You"."""
     amount: int
     mine: int
     """What it does to the guest's balance: lent above zero, borrowed below."""
+    group: str | None
+    """The group's name."""
 
 
 class GroupPayment(BaseModel):
@@ -106,7 +109,7 @@ class GroupPayment(BaseModel):
 
 class GroupPage(GroupRow):
     members: list[FriendView]
-    expenses: list[GroupExpense]
+    expenses: list[ExpenseRow]
     payments: list[GroupPayment]
     transfers: list[Transfer]
     """Few payments that clear everyone, the biggest first."""
@@ -300,25 +303,10 @@ class Book(_Circle):
         return GroupRow(**dict(self.group(group)), people=people, balance=self.group_balance(group))
 
     def group_page(self, group: str) -> GroupPage:
-        expenses = []
-        for one in self._spent:
-            if one.group == group and (seen := self.expenses.get(one.id)):
-                total = sum(one.shares.values())
-                expenses.append(
-                    GroupExpense(
-                        split=seen.split_id,
-                        what=seen.what,
-                        category=seen.category,
-                        day=seen.day,
-                        paid_by=one.paid_by,
-                        amount=total,
-                        mine=(total if one.paid_by == ME else 0) - one.shares.get(ME, 0),
-                    )
-                )
         return GroupPage(
             **dict(self.group_row(group)),
             members=[self.friend(friend) for friend in self.members[group]],
-            expenses=expenses,
+            expenses=self.expense_rows(group),
             payments=[
                 GroupPayment(
                     batch=self.payments[one.id].batch,
@@ -332,6 +320,28 @@ class Book(_Circle):
             ],
             transfers=self.transfers(group),
         )
+
+    def expense_rows(self, group: str | Literal["all"] = "all") -> list[ExpenseRow]:
+        """The ones the guest is part of, newest first."""
+        rows = []
+        for one in self._spent:
+            seen = self.expenses.get(one.id)
+            if not seen or group not in ("all", one.group):
+                continue
+            total, by_me = sum(one.shares.values()), one.paid_by == ME
+            rows.append(
+                ExpenseRow(
+                    split=seen.split_id,
+                    what=seen.what,
+                    category=seen.category,
+                    day=seen.day,
+                    payer="You" if by_me else self.friends[one.paid_by].name,
+                    amount=total,
+                    mine=(total if by_me else 0) - one.shares.get(ME, 0),
+                    group=self.groups[one.group].name if one.group else None,
+                )
+            )
+        return rows
 
     def _about(self, friend: str) -> str:
         parts, owes = [], self.owes.get(friend, {})

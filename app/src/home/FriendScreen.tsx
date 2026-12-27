@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import type { Due } from "@shared/accounts";
 
 import { useInvite } from "../invite";
 import { useLoaded } from "../ledger";
@@ -12,7 +13,7 @@ import { useToast } from "../ui/Toast";
 import { AnswerView } from "./AnswerView";
 import { FriendSheet } from "./FriendSheet";
 import { HomeTalk } from "./HomeTalk";
-import { askToTakeBack, type Due, PaySheet } from "./PaySheet";
+import { askToTakeBack, PaySheet } from "./PaySheet";
 
 /** One friend, what's owed and why. */
 export function FriendScreen({ id }: { id: string }) {

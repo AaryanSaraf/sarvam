@@ -2,10 +2,10 @@ import { type ReactNode } from "react";
 import { View, type ViewStyle } from "react-native";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 
+import type { FaceName } from "../server";
 import { color, friends, hair, skin } from "../tokens";
 import { Words } from "./Words";
 
-export type FaceName = "crop" | "beard" | "long" | "curls" | "bun";
 export type Someone = { id: string; name: string; face?: FaceName | null; colour?: number | null };
 
 type Props = {
@@ -140,12 +140,4 @@ const portraits: Record<FaceName, (clothes: string) => ReactNode> = {
       <Smile />
     </>
   ),
-};
-
-export const faceNames: Record<FaceName, string> = {
-  crop: "Short hair",
-  beard: "Beard",
-  long: "Long hair",
-  curls: "Curls and glasses",
-  bun: "Hair in a bun",
 };

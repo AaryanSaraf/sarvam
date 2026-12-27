@@ -1,7 +1,7 @@
 import { type ComponentRef, useRef } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { withNames } from "@shared/mentions";
 
-import { withNames } from "../mentions";
 import { color } from "../tokens";
 import { Face, type Someone } from "../ui/Face";
 import { Words } from "../ui/Words";

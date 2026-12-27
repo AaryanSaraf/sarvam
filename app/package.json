@@ -26,6 +26,7 @@
   "scripts": {
     "start": "expo start --dev-client",
     "android": "JAVA_HOME=\"${PAISAY_JAVA:-/opt/homebrew/opt/openjdk@17}\" ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\" expo run:android",
+    "release": "JAVA_HOME=\"${PAISAY_JAVA:-/opt/homebrew/opt/openjdk@17}\" ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\" sh -c 'expo prebuild --platform android && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a'",
     "typecheck": "tsc --noEmit",
     "test": "node --test 'src/*.test.ts'"
   },

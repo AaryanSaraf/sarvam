@@ -16,5 +16,10 @@ def database_url() -> str:
     return f"postgresql+psycopg://{rest}" if scheme in ("postgres", "postgresql") else url
 
 
+def daily_limit() -> int:
+    """Rupees of Sarvam credit that can be used in a day, across everyone."""
+    return int(os.environ.get("DAILY_LIMIT_RUPEES") or 300)
+
+
 def sarvam_key() -> str:
     return os.environ.get("SARVAM_API_KEY", "").strip()

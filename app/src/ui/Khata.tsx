@@ -1,10 +1,9 @@
 import { View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
+import type { Cover } from "../server";
 import { color, khata } from "../tokens";
 import { Words } from "./Words";
-
-export type Cover = "red" | "blue" | "green";
 
 /** A group, drawn as the cloth-bound ledger a shopkeeper keeps. */
 export function Khata({ name, cover, width }: { name: string; cover: Cover; width: number }) {

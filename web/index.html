@@ -3,11 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#faf7f0" />
-    <meta name="description" content="Split a bill by saying who had what, in English or ten Indian languages." />
+    <meta name="description" content="Split a bill by saying who had what, in English or ten Indian languages. PaiSay keeps track of who owes whom." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>PaiSay</title>
+    <script>
+      // Before the first paint, so a dark page doesn't flash white. src/settings.ts keeps it up to date
+      try {
+        var theme = JSON.parse(localStorage.getItem("paisay") || "{}").theme;
+      } catch (_) {}
+      if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = theme;
+    </script>
   </head>
   <body>
     <div id="root"></div>

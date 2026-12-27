@@ -1,5 +1,6 @@
-"""The page a friend sees when they open a payment link. This and the one an invite
-opens are the only web pages PaiSay keeps, because they may not have the app. It shows one amount, and nothing else about anyone's ledger."""
+"""The page a friend sees when they open a payment link. This and the one an
+invite opens are plain pages, so they open at once on any phone. It shows one amount, and nothing else
+about anyone's ledger."""
 
 import re
 import secrets
@@ -77,9 +78,9 @@ def page(token: str, db: Db) -> HTMLResponse:
     qr = segno.make(upi(link), error="m").svg_data_uri(scale=6, border=2, dark="#17140f", light="#ffffff")
     body = f"""<h1>Pay {name}</h1>
 <p class=amount>{amount}</p>
-<a class=button href="{address}">Pay with a UPI app</a>
+<a class="button phone" href="{address}">Pay with a UPI app</a>
 <img src="{qr}" alt="UPI QR code to pay {name} {amount}">
-<p>Or scan this from another phone.</p>
+<p><span class=phone>Or scan this from another phone.</span><span class=computer>Scan this with a UPI app on your phone.</span></p>
 <p class=id>UPI ID<br><strong>{escape(link.upi_id)}</strong></p>
 <p class=small>Check the name in your UPI app before you pay. {name} hears about it from you, not from this page.</p>"""
     return HTMLResponse(web_page(f"Pay {name} {amount}", body), headers=HEADERS)
@@ -100,8 +101,12 @@ h1 {{ margin: 0; font-size: 19px; line-height: 24px; font-weight: 600; overflow-
 .amount {{ margin: 6px 0 22px; font-size: clamp(52px, 20vw, 82px); line-height: 1.05; font-weight: 700; font-stretch: 108%; letter-spacing: -.025em; font-variant-numeric: tabular-nums }}
 .button {{ display: flex; align-items: center; justify-content: center; min-height: 68px; border-radius: 34px; background: #f0b429; color: #12100d; font-size: 21px; font-weight: 600; text-decoration: none }}
 .button:active {{ background: #d99e18 }}
+.quiet {{ min-height: 56px; margin-top: 10px; background: #f0ebe0; font-size: 18px }}
+.quiet:active {{ background: #cfc6b4 }}
 .button:focus-visible {{ outline: 3px solid #17140f; outline-offset: 3px }}
 img {{ display: block; width: 220px; height: 220px; margin: 32px auto 8px; border-radius: 20px; background: #fff }}
+.computer {{ display: none }}
+@media (hover: hover) and (pointer: fine) {{ .phone {{ display: none }} .computer {{ display: inline }} }}
 img + p {{ text-align: center; margin: 0; color: #6a6256 }}
 .id {{ margin: 26px 0 0; padding-top: 18px; border-top: 1px dashed #cfc6b4; color: #6a6256; overflow-wrap: anywhere }}
 .id strong {{ color: #17140f; font-weight: 600; user-select: all }}

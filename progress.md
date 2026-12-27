@@ -1,31 +1,31 @@
 # Progress
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-27, evening
 **Deadline:** the night of Dec 29 (the hackathon page says updates close at 12 AM IST on Dec 30)
 
 ## Where things stand
 
-Every step in `PLAN.md` up to 7 is written and committed on `main`. Nothing after `ef82973` is pushed or deployed.
+Everything in `PLAN.md` that doesn't need the user is written: the server, the Android app, the website with the same features, the daily spending limit, and the code review. **Nothing since `0a4b1b5` is committed, and nothing since `ef82973` is deployed.** The app and the website need the new server.
 
-| Step | Tried so far | Not checked |
+| Part | Tried | Not checked |
 | --- | --- | --- |
-| 1 and 3, a bill by voice, faces landing as you talk | On the phone, with recorded Hindi and Tamil in place of the microphone | A real voice, the camera, spoken replies, TalkBack |
-| 4, saving, friends, Home | On the phone | On the phone: changing or removing something already saved |
-| 4a, accounts and shared expenses | On the phone: opening a real `paisay://` invite, joining a friend and a group, an expense changed by the friend, the share sheet opening, "Did you mean Rahul?". The rest in a browser copy | Sending an invite, and opening one with the app closed: a developer build can't show that. Google sign-in isn't built |
-| 4b, settings and dark mode | On the phone: settings in light and dark, the other main screens in dark. In the browser copy: every screen in both, with contrast measured | Every screen in light on the phone |
-| 5, 6 and 7, telling it an expense, groups, questions | On the phone, typed and with recorded speech | A real voice, paying from a UPI app, scanning the QR code |
-| 2, live server | It runs old code, `ef82973` | The new app doesn't work with it |
+| Website, on a computer and at phone size | In the desktop app's browser: a bill from photo to saved shares, exact to the paisa, Home's number following it, and undo; every page and form in light and dark, a real bill photo dropped and read, typing a bill in, saving and undoing, groups, settling up, settings, a second person joining by invite. In Chrome with recorded speech as the microphone: live words, the right split, the next question. Contrast, names and sizes of all controls measured | A real voice, a phone's camera in a browser, Safari and Firefox, a real screen reader |
+| Android app | On the phone, 2026-12-27, after its code was shared with the website: Home, a bill, its forms and their error messages, telling it an expense, correcting it, undoing and throwing it away. The who-had-it buttons moved to `shared/` after that, and were only tried on the website. Before that, everything listed in `feature_list.json` | Photo to shares since the code was shared: the phone was on a call when it was time to try. A real voice, the camera, spoken replies, TalkBack, opening an invite with the app closed |
+| Release APK | Built on 2026-12-27, 49 MB, for `https://paisay.up.railway.app`. Its contents were checked: the new address and none of the old ones, the final code, both phone processor types | **It has never been opened.** Its server isn't there yet |
+| Server | 309 tests, and all live ones. The container was built and started with an empty database | The new version on Railway |
+| Paying by UPI | The pay page on a computer and at phone size | A real payment, scanning the QR code |
 
-The phone was a LAVA LXX504, 360x800, on Android 14, against the Mac's server and the real Sarvam.
+The phone is a LAVA LXX504, 360x800, on Android 14, against the Mac's server and the real Sarvam.
 
 ## What needs the user
 
-1. **Done on Dec 27:** the Mac's own database is on migration 0004.
-2. **Try it on the phone:** talk to it, scan with the camera, then settings, dark mode and inviting someone. For the Mac's server over USB: `adb reverse tcp:8000 tcp:8000`, then `EXPO_PUBLIC_SERVER=http://localhost:8000 npm --prefix app start`. `app/.env` points at the live server.
-3. **Say yes to pushing and deploying.** The live database needs the same `alembic upgrade head`.
-4. **Then the release APK** and the Rs 300 a day limit, which goes on before it's shared.
-5. **For "Continue with Google"**, in a Google Cloud login only they can make: a project, its consent screen, an Android client for the package `app.paisay` with the SHA-1 of the key that signs the APK, and a web client ID for the server to check sign-ins against. The button goes above the username in `WelcomeScreen.tsx`. Everything else works without it.
+1. **Say yes to committing, pushing and deploying.** The container updates the live database itself when it starts, to migration 0005. A session called "Website URL" is waiting to do this and to change the address to `https://paisay.up.railway.app`, which is what the release APK talks to.
+2. **Then install the release APK** on the phone and split a bill by voice, with the camera. It takes the place of the developer build there. Then it can go on GitHub Releases.
+3. **Choose how the APK is signed, before it's shared.** It's signed with the key that comes with React Native, which is the same in every project and public. So anyone could make an app that installs over PaiSay as an update. Your own key needs a password only you should know. Changing the key later means everyone has to uninstall first, which removes their ledger.
+4. **Read the Tamil,** or ask someone who can.
+5. **For "Continue with Google"**, in a Google Cloud login only they can make: a project, its consent screen, an Android client for the package `app.paisay` with the SHA-1 of the key that signs the APK, and a web client ID for the server to check sign-ins against. The button goes above the username in `WelcomeScreen.tsx` and `WelcomePage.tsx`. Everything else works without it.
 6. **Decide:** should only the person who added an expense be able to change it? That's how it is now.
+7. **The demo video, and submitting.**
 
 ## Live results
 
@@ -33,10 +33,11 @@ All with the real Sarvam, on 2026-12-27. `./init.sh live` runs them.
 
 | What | Result |
 | --- | --- |
-| Who had what on a bill | 84 of 85. Half within 0.5s, slowest 2.3s. The miss: "sab kuch humne share kiya, main, Rahul, Tara aur Vikram" gave nobody anything and asked nothing. Not fixed yet |
-| An expense told without a bill | 37 of 37 |
-| Everything else said to Home: its kind, answers to "Shall I save it?", questions, paybacks, groups | 147 of 148. The miss: "मैंने Tara को wifi के 150 दे दिए" wasn't taken as a payback |
+| Who had what on a bill | 92 of 92. Half within 0.6s, slowest 2.1s. Seven are new, about only some people having a dish |
+| An expense told without a bill | 36 of 37. The miss: "Cab 900 ki, Karan ka hissa double hai…" was split evenly. It was right in the run before, so it's Sarvam-105B giving different answers |
+| Everything else said to Home: its kind, answers to "Shall I save it?", questions, paybacks, groups | 157 of 157 |
 | Whole conversations, through the API | All pass: 11 about a bill, and all of Home's |
+| Replies in another language | All pass. In one run, one Punjabi reply was left in English. It was right 8 times out of 8 after that |
 | A nickname gets "Did you mean Abhishek?" | 16 of 18 do. 1 of 18 other names gets one for nothing |
 | Bill sentences not seen before, on three real bills (2026-12-26) | 67 of 73 right the first time. The others are what we tuned on, so this is the more honest number |
 | Real receipt photos (2026-12-26) | 198 of the 201 that list dishes add up. About 4s and Rs 1 each |
@@ -47,10 +48,12 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 
 **On Home**
 
-- "मैंने Tara को wifi के 150 दे दिए" is taken for an expense, not paying Tara back.
-- "I settled everything with Priya", when it's Priya who owes, says you don't owe her anything.
 - "থাক" (let it be) isn't taken for a plain no, so it asks again. It never saves.
-- "Undo" said in Telugu only just counts as one.
+
+**On the website**
+
+- On a phone, a call or a locked screen ends the microphone, and what was said until then is kept.
+- It can't be installed like an app, and doesn't work offline.
 
 **Accounts**
 
@@ -75,24 +78,25 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - Pieces show on the bill only once two people have given a number. Until then the reply asks for the others, but the plate still says "Who had this?".
 - "He" right after two people were named ("Rahul had the biryani and Karan the dal", then "he had two naan") is a guess. It shows on screen but isn't asked about.
 - Sarvam-105B gives slightly different answers to the same sentence, even at temperature 0. Repeat a sentence several times before calling it fixed.
-- Each sentence takes about 1.3 calls to Sarvam-105B and 2.5 to Prism. On pay as you go that's about 45 sentences a minute across everyone.
+- Each sentence takes about 1.3 calls to Sarvam-105B and 3.5 to Prism: 2.5 when it was last counted, plus one added since to ask about undo. On pay as you go that's about 45 sentences a minute across everyone.
 
 ## Live server
 
-- https://app-production-ef0a3d6b.up.railway.app, running `ef82973` since 2026-12-27. Set `EXPO_PUBLIC_SERVER` to it for the release APK.
+- https://app-production-ef0a3d6b.up.railway.app, running `ef82973` since 2026-12-27. It will become https://paisay.up.railway.app, which nobody has claimed yet, so check it's still free first.
 - Railway project `paisay`, on the trial: $5 or 30 days, no card. `app` and `Postgres` are both in Singapore. `SARVAM_API_KEY` is set there, and `/api/health` is checked on every deploy.
 - Tried on the address with `tests/live/bills/dinner.jpg` and a computer voice: scan in 6s, live words, the right split, and the spoken reply. Not tried: a real phone, a real voice.
-- **There is no spending limit yet.** It goes on before the APK is shared. If the credit is being misused, `railway domain delete app-production-ef0a3d6b.up.railway.app --service app` turns the address off. Ask the user first.
+- **The version there has no spending limit.** The new one stops at Rs 300 a day, or `DAILY_LIMIT_RUPEES`. If the credit is being misused, `railway domain delete app-production-ef0a3d6b.up.railway.app --service app` turns the address off. Ask the user first.
 - To deploy, run `railway up --service app` from a clean copy of a commit, because it uploads the folder as it is. Railway ignored a `railway.json`, so settings go through `railway environment edit`, as JSON on stdin.
 
 ## Decisions
 
 - **Splitfast's flow, our own look, drawings and code.** The user's choice on 2026-12-27, replacing the look based on Rupya. Splitfast's terms forbid copying it, so its frames stay out of this repo.
 - **Nothing to tap in "who had what".** The user's rule, 2026-12-27. Tapping a dish to fix it by hand stays as a fallback.
-- **Android only.** The website goes once the user has tried the app, and there's no iPhone app. `PLAN.md` lists everything that's parked.
+- **An Android app and a website with the same features.** The user asked for the website to be made for computers on 2026-12-27, replacing the plan to remove it. No iPhone app. `PLAN.md` lists everything that's parked.
+- **What isn't layout is in `shared/`.** The two apps had the same forms and the same conversation written twice.
 - **FastAPI and React, not one language.** Sarvam's Python SDK covers all five products we use.
 - **Postgres on port 5433,** so it doesn't clash with one already on 5432.
-- **One spending limit: Rs 300 a day in total, on before the APK is shared.** The user's choice on 2026-12-27, and later that day: leave it for now, since there are no real users yet. No limit on scans or spoken sentences for each person. Until it's on, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
+- **One spending limit: Rs 300 a day in total.** The user's choice on 2026-12-27. It's counted from Sarvam's prices in `server/sarvam/spending.py`, and when it's used up, bills can still be split by hand. No limit on scans or spoken sentences for each person.
 - **Who paid is one person,** asked together with "was there a discount?" and at most once more.
 - **The app is called PaiSay.** The user picked it on 2026-12-25, replacing Bolkhata. It hasn't been checked for availability. The local database, its login and the test database were renamed to match, in place, with the data kept.
 - **A name stays as it was said.** Code matches it to a friend only when it's the same name, or another spelling of it. A close one gets a hint, and only a tap makes it them.
@@ -117,6 +121,8 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - Extra context hurts it. The sentence before is only sent when this one can't be understood alone.
 - The SDK retries when Sarvam answers with an error, but not when it can't connect. `server/sarvam/__init__.py` adds that.
 - **Telling Prism what doesn't count works better than moving the limit.** "Mat karo" scored 0.91 as asking for an undo. With "Refusing, like 'mat karo', isn't asking to undo" added to the question, it scored 0.10, and real undo requests stayed where they were.
+- **What they were asked before changes the score too.** Undo in Telugu scored 0.55 next to "₹30 each. Shall I save it?", and 0.93 with nothing but the sentence. So undo is asked on its own.
+- When one question is fooled by some sentences and a second by others, their average separates better than either. "Undo", "only Tara had it" and "he" all work that way.
 - One question with four options did worse than four yes-or-no questions: it took "make it like before" for a yes in six languages.
 - Given a list of friends, Sarvam-105B writes Rahul for Raju, or leaves Raju out. So it isn't told who the friends are, and code matches the names afterwards.
 - A translated reply can keep every number and still swap who owes whom. The prompt shows both directions in every language, and Prism checks the result. If that fails, the reply stays in English.
@@ -141,6 +147,8 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 ## Notes for the next session
 
 - `tables.db` is left over from the old app and isn't in git. It holds friends' names. Don't delete it without asking.
-- Read first: `PLAN.md`, the design canvas, `app/src/split/`, `server/splits/understand.py`. `docs/screens.md` is only for the parked money tracker.
-- The website in `web/` stays until the user has tried the app. Then it goes.
+- Read first: `PLAN.md`, the design canvas, `shared/`, `server/splits/understand.py`. `docs/screens.md` is only for the parked money tracker.
+- The release APK asks for "draw over other apps", which comes with React Native's template and isn't needed. Take it out with `android.blockedPermissions` in `app/app.json` when it's next built, and check the developer build still opens its menu.
+- If the phone disappears from `adb devices` while plugged in, restart adb.
+- `app/android/` and the APK in it aren't in git. `npm --prefix app run release` makes them again.
 - Live tests hit Sarvam's rate limit when two runs go at once. One at a time.

@@ -1,4 +1,4 @@
-import { Problem } from "./api";
+import { Problem } from "@shared/server";
 
 const SHORT_SIDE = 1800;
 const LONG_SIDE = 5000;
@@ -37,4 +37,9 @@ export async function prepare(file: File): Promise<Blob> {
 function checked(file: Blob): Blob {
   if (file.size > MOST_BYTES) throw new Problem("That file is over 10 MB. Use a smaller one.");
   return file;
+}
+
+export function forgetPhotos() {
+  for (const { url } of photos.values()) URL.revokeObjectURL(url);
+  photos.clear();
 }

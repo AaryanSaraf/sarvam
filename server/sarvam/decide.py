@@ -4,7 +4,7 @@ It writes no text, so there's no reply to run out of tokens or to misread. Any n
 questions can share one call, and the data is only paid for once.
 """
 
-from server.sarvam import PATIENT, client, explained
+from server.sarvam import PATIENT, client, explained, spending
 
 Pick = tuple[str, dict[str, str]]
 """A question, and what each of its options means."""
@@ -30,11 +30,11 @@ def decide_several(
     for name, (question, options) in picks.items():
         questions[name] = {"type": "choice", "instructions": question, "criteria": options}
     with explained():
-        answers = (
-            client()
-            .decisions.create(model="sarvam-prism", state=state, questions=questions, request_options=PATIENT)
-            .answers
+        reply = client().decisions.create(
+            model="sarvam-prism", state=state, questions=questions, request_options=PATIENT
         )
+    spending.add(reply.usage.input_tokens * spending.PRISM_TOKEN)
+    answers = reply.answers
     picked = {name: answers.pop(name) for name in picks}
     return (
         {name: answer.noul for name, answer in answers.items()},

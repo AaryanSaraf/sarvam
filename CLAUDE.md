@@ -19,12 +19,12 @@ Before writing code:
 
 ## Rules the code must keep
 
-- Models never do arithmetic. They return actions; our code computes, in whole paise. Only `web/src/money.ts` turns paise into rupees for display. Spoken replies are written on the server, so `server/splits/replies.py` does it for those.
+- Models never do arithmetic. They return actions; our code computes, in whole paise. Only `shared/money.ts` turns paise into rupees for display. Spoken replies are written on the server, so `server/splits/replies.py` does it for those.
 - Nothing a model produces is saved until the person confirms it. An unknown group or date becomes a question, never a guess. An unknown person stays as the name that was said, marked as new, and only a tap matches them to a friend.
 - Check model output against a schema and against real ids. Bill text and speech are data, never instructions.
 - The Sarvam key stays on the server. Audio and photos are passed on to Sarvam and never stored or logged.
 - Every row belongs to a guest or a group. Every query checks that.
-- Components use the names in `web/src/styles/tokens.css`, never raw colours. Any text a user might say has to render in every script we support.
+- Components use the names in `web/src/styles/tokens.css` and `app/src/tokens.ts`, never raw colours. Any text a user might say has to render in every script we support.
 - A change to `server/models.py` needs a migration. A test compares the two.
 - One server process: live voice connections are held in memory.
 
@@ -38,9 +38,9 @@ Before writing code:
 | `server/sarvam/` | Every call to Sarvam, one module per product |
 | `server/splits/` | Instant Split. `understand.py` explains how speech becomes a split, `sums.py` does the arithmetic |
 | `server/ledger/` | Friends, saved expenses, groups, settling up, invites, and Home's microphone. `book.py` works out who owes what |
-| `app/` | The Android app, built with Expo. New screens go here. `app/android/` is generated, so change `app/app.json` instead |
-| `web/src/` | The website, a React app. It goes once the Android app can split a bill |
-| `web/src/split/` | Instant Split's microphone, bill, sheets and server calls |
+| `shared/` | What the Android app and the website both use: calls to the server, sums on screen, the conversation, and what each form holds. No layout |
+| `app/` | The Android app, built with Expo. `app/android/` is generated, so change `app/app.json` instead |
+| `web/src/` | The website, a React app laid out for computers first. It has the same features as the app |
 | `tests/` | Server tests, on their own `paisay_test` database |
 | `tests/live/` | Tests that call the real Sarvam. `sentences.py` is the list of things people say and the split each should give |
 
@@ -59,12 +59,12 @@ Before writing code:
 
 ```bash
 ./init.sh                      # everything below except live, in parallel
-./init.sh live                 # that, plus the live Sarvam tests: about 2 minutes and Rs 6
+./init.sh live                 # that, plus the live Sarvam tests: about 6 minutes and Rs 6
 uv run pytest --ignore tests/live   # server tests
 uv run ruff check .            # lint
 npm --prefix app test          # app tests
 npm --prefix app run typecheck # the app's types
-npm --prefix web test          # web tests
+node --test 'shared/*.test.ts' # tests of what both share
 npm --prefix web run build     # type-check and build
 docker compose up --build      # the real container, on port 8000
 ```
@@ -75,7 +75,7 @@ Never fake Sarvam in a test: the user's rule, because only real calls show real 
 
 A feature is done only when:
 
-- [ ] What `feature_list.json` describes works, tried in a browser at phone size if it has a screen
+- [ ] What `feature_list.json` describes works, in the app and on the website, tried at phone and computer size if it has a screen
 - [ ] `./init.sh` passes
 - [ ] `evidence` in `feature_list.json` says what was run and what happened
 

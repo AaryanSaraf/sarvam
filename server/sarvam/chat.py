@@ -3,7 +3,7 @@
 import json
 import logging
 
-from server.sarvam import PATIENT, SarvamProblem, client, explained
+from server.sarvam import PATIENT, SarvamProblem, client, explained, spending
 
 log = logging.getLogger("paisay.sarvam")
 
@@ -26,9 +26,13 @@ def ask(messages: list[dict], *, max_tokens: int, temperature: float = 0, model:
             max_tokens=min(max_tokens, MOST_TOKENS),
             request_options=PATIENT,
         )
+    if used := reply.usage:
+        spending.add(
+            used.prompt_tokens * spending.CHAT_TOKEN_IN + used.completion_tokens * spending.CHAT_TOKEN_OUT
+        )
     choice = reply.choices[0]
     if choice.finish_reason == "length":
-        log.warning("Sarvam-105B ran out of tokens after %s", reply.usage and reply.usage.completion_tokens)
+        log.warning("Sarvam-105B ran out of tokens after %s", used and used.completion_tokens)
         return ""
     return choice.message.content or ""
 

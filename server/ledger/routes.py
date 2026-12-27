@@ -12,7 +12,7 @@ from server.guests import CurrentUser
 from server.ledger import book as ledger
 from server.ledger import people
 from server.ledger.answers import Answer, about_friend
-from server.ledger.book import Book, FriendView, GroupPage
+from server.ledger.book import Book, ExpenseRow, FriendView, GroupPage
 from server.ledger.groups import GroupEdit, PersonName, find_friend, find_group, make_group, members, remove
 from server.ledger.pay import UPI_ID, new_link
 from server.ledger.paybacks import owed_between, parts, pay, take_back
@@ -24,6 +24,7 @@ from server.splits.sums import work_out
 
 router = APIRouter(prefix="/api")
 
+MOST_RECENT = 12
 NO_UPI_ID = "Add your UPI ID first, so they know where to pay."
 
 
@@ -44,12 +45,15 @@ class Unfinished(BaseModel):
 class HomeView(ledger.Home):
     me: Me
     unfinished: Unfinished | None
+    recent: list[ExpenseRow]
 
 
 @router.get("/home")
 def home(user: CurrentUser, db: Db) -> HomeView:
     me = Me.model_construct(name=user.name, face=user.face, upi_id=user.upi_id)
-    return HomeView(**dict(Book(db, user).home()), me=me, unfinished=_unfinished(db, user))
+    book = Book(db, user)
+    recent = book.expense_rows()[:MOST_RECENT]
+    return HomeView(**dict(book.home()), me=me, unfinished=_unfinished(db, user), recent=recent)
 
 
 def _unfinished(db: Session, user: User) -> Unfinished | None:

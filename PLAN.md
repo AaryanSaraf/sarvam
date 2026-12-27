@@ -6,7 +6,7 @@ Scan the bill and say who had what, in the language you'd say it in. PaiSay work
 
 Rewritten on 2026-12-27, when the user chose the screens on the [design canvas](https://claude.ai/artifact/PzJpkveQYV14rMbXNxjw7b). **The canvas is the reference for how every screen looks.** The plan before this was a personal money tracker modelled on Rupya. It's in git at `614cf31`, and what's left of it is under [Parked](#parked).
 
-**PaiSay is an Android app.** The user decided this on 2026-12-27. It's built with Expo in `app/`, and the APK is built on the Mac. The website in `web/` stays until the app can split a bill from photo to shares, then it goes. An iPhone app is parked, because it needs a paid Apple account.
+**PaiSay is an Android app and a website,** with the same features. The user decided on the app on 2026-12-27, and later that day that the website stays too, made for computers. The app is built with Expo in `app/`, and the APK is built on the Mac. The website is in `web/`, and is served by the same server. An iPhone app is parked, because it needs a paid Apple account. Until then, iPhones can use the website.
 
 ## What makes it ours
 
@@ -67,7 +67,7 @@ If previews arrive late or jump around, only the highlight stays while you talk,
 
 **Portraits are chosen, never guessed.** A new friend starts as a coloured disc with their initial, because a name doesn't say what someone looks like. The colour stays theirs everywhere, always with their name nearby.
 
-**Paying back.** A link opens our pay page, with the amount, a UPI QR code and a button that opens a UPI app. It's a web page because the friend doesn't have the app, and chat apps often don't make `upi://` links tappable. It's one small page from our server, and the only web page we keep. PaiSay can't see whether the money arrived, so a debt stays until you say "Rahul ने दे दिए".
+**Paying back.** A link opens our pay page, with the amount, a UPI QR code and a button that opens a UPI app. It's a web page because the friend doesn't have the app, and chat apps often don't make `upi://` links tappable. It's one small page from our server. PaiSay can't see whether the money arrived, so a debt stays until you say "Rahul ने दे दिए".
 
 ## Accounts and friends
 
@@ -87,7 +87,7 @@ Decided on 2026-12-27, replacing "one phone, and friends don't see your ledger".
 
 **Finding close names.** Code catches the same name and different spellings of it (`people.sounding_like`). Prism scores what's left against the friends list. Measure the question before choosing its cut-off.
 
-**Inviting.** Tapping someone who isn't on PaiSay, in the friends list or in the summary, offers to invite them. The invite is a link. It opens a web page with what they owe, and a button that opens the app, where they confirm it's them. For a group, one link does for everyone, and each person taps their own name. A name can only be taken once, and you can disconnect someone if the wrong person took it.
+**Inviting.** Tapping someone who isn't on PaiSay, in the friends list or in the summary, offers to invite them. The invite is a link. It opens a web page with what they owe, and a button to join in the browser or in the app, where they confirm it's them. For a group, one link does for everyone, and each person taps their own name. A name can only be taken once, and you can disconnect someone if the wrong person took it.
 
 **Once they're connected:**
 
@@ -101,7 +101,8 @@ Two accounts are never connected because their names match.
 
 ## The app
 
-- **Expo and React Native, for Android.** One TypeScript app in `app/`. The server doesn't change: the app calls the same addresses the website does.
+- **Expo and React Native, for Android.** One TypeScript app in `app/`. The app and the website call the same addresses on the server.
+- **What isn't layout is shared.** Calls to the server, the conversation and what each form holds are in `shared/`, so a fix reaches both.
 - **A development build, not Expo Go.** It's our own app with Expo's tools inside. After it's installed once, saving a file updates the phone in about a second. It's only built again when native code or permissions change.
 - **Built on the Mac,** with Java 17 and Google's command line tools. No Expo account, no Android Studio, no emulator.
 - **Over USB, the phone's `localhost:8000` is the Mac's server.** So voice can be tried on a real phone before the server is online.
@@ -111,9 +112,19 @@ Two accounts are never connected because their names match.
 | Development | Us | Loads its screens from the Mac |
 | Release | Judges | Holds everything, and talks to the live server. Downloaded from GitHub Releases |
 
-Judges on a laptop or iPhone can't open the app, so the demo video has to show all of it. The hackathon form's "Live link" goes to the download.
+Judges on a laptop or iPhone can use the website. The hackathon form's "Live link" goes there.
 
-**Built first: one test screen,** for the two things that could have ruled Expo out. Live voice, from the phone's microphone through our server to Dictate and back. And all ten scripts, bold, mixed in one sentence, with wide amounts. The real screens replace it.
+**Built first for the app: one test screen,** for the two things that could have ruled Expo out. Live voice, from the phone's microphone through our server to Dictate and back. And all ten scripts, bold, mixed in one sentence, with wide amounts. The real screens replace it.
+
+## The website
+
+It's made for a computer first, and works on phones.
+
+- **Three parts side by side on a computer:** friends and groups on the left, the page in the middle, PaiSay's voice on the right, always there. On a bill, the lines and everyone's share are next to each other, so nothing has to be switched.
+- **A bill is dropped, pasted or chosen** instead of photographed. On a phone, the browser's camera is used.
+- **Everything works from the keyboard,** and has an address of its own, so back, reload and new tabs work.
+- **On a phone** it looks like the app: one thing at a time, with the voice at the bottom.
+- An invite can be accepted in the browser. A payment link shows a QR code on a computer and a UPI button on a phone.
 
 ## How it works
 
@@ -194,7 +205,7 @@ Text on these backgrounds was checked: all of it is 4.9:1 or better. The friends
 - **Moving parts:** faces drop onto the dish, the highlighter sweeps, the panel's edge follows the sound. All of it holds still with reduced motion on.
 - **Our own drawings:** the coin that talks, the portraits, the khata.
 - **Light and dark.** It follows the phone, or what's chosen in settings. PaiSay's black panel would vanish on a dark page, so it needs its own dark colours. Every screen is checked in both.
-- **Phone screens only.** The website's centred column for wide screens goes with the website. On a phone held sideways, the voice panel goes next to the bill.
+- **On a computer** the voice panel is a column on the right, and its left edge is the sound wave. On a phone held sideways it goes next to the bill too.
 
 ## Order of work
 
@@ -212,6 +223,7 @@ The hackathon page says updates close at 12 AM IST on Dec 30, so the deadline is
 | 5 | **Say it** (feat-004) | At least 27 of 30 spoken expenses, in seven languages, come out right | Dec 28 |
 | 6 | **Groups and settling up** (feat-011) | A trip settles in few payments, and a payment link opens a UPI app | Dec 29 |
 | 7 | **Ask it** (feat-007) | A spoken question gets the right number, spoken back | Dec 29 |
+| | **The website** (feat-020) | Everything the app does works on a computer too, laid out for it | Dec 27 |
 | 7a | **Code quality review** (feat-019) | `thermo-nuclear-code-quality-review` has been run on the whole project, and what it found is fixed or written down. Then every test passes again, live ones too, and a bill still goes from photo to shares on the phone | Dec 29 |
 | 8 | **Finish** (feat-008) | Sample bill, README, demo video, submitted | Dec 29 |
 
@@ -231,7 +243,7 @@ Not in this version, unless the user brings one back.
 - **Several phones splitting one bill at the same time.**
 - **UPI payment screenshots.**
 - **An iPhone app.** Expo can build one from the same code, once there's a paid Apple account.
-- The long scrolling website.
+- A page that advertises the app. The website is the app itself.
 - Several people paying one bill, several expenses in one sentence.
 
 ## Done means

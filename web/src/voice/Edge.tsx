@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 
-const STEP = 3;
+/** How far the sound moves along the edge with every frame. */
+const steps = { top: 3, left: 5 };
 
 /** Speech is quick and sharp. PaiSay's own voice is drawn slower, so the two never look alike. */
 const shapes = {
@@ -8,8 +9,17 @@ const shapes = {
   paisay: { wave: (at: number) => Math.sin(at * 0.16) * 0.7 + Math.sin(at * 0.071 + 1) * 0.3, follows: 0.06 },
 };
 
-/** The top edge of the voice panel. It is the sound itself, and lies flat when nobody is talking. */
-export function VoiceEdge({ sound, whose }: { sound: AnalyserNode | undefined; whose: keyof typeof shapes }) {
+type Props = {
+  level: RefObject<number>;
+  whose: keyof typeof shapes;
+  /** Whether anybody can be heard now. */
+  moving: boolean;
+  /** The side of the panel that faces the page. */
+  side: "top" | "left";
+};
+
+/** The edge of the voice panel. It is the sound itself, and lies flat when nobody is talking. */
+export function Edge({ level, whose, moving, side }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const levels = useRef<number[]>([]);
   const drawn = useRef(0);
@@ -19,51 +29,52 @@ export function VoiceEdge({ sound, whose }: { sound: AnalyserNode | undefined; w
     const pen = element?.getContext("2d");
     if (!element || !pen) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const samples = sound && new Float32Array(sound.fftSize);
     const { wave, follows } = shapes[whose];
+    const step = steps[side];
     let frame = 0;
 
     function draw() {
       if (!element || !pen) return;
-      const { clientWidth: width, clientHeight: height } = element;
       const scale = devicePixelRatio;
-      if (element.width !== Math.round(width * scale)) {
-        element.width = Math.round(width * scale);
-        element.height = Math.round(height * scale);
-      }
-      let level = 0;
-      if (sound && samples && !still) {
-        sound.getFloatTimeDomainData(samples);
-        level = Math.min(Math.sqrt(samples.reduce((all, sample) => all + sample * sample, 0) / samples.length) * 7, 1);
-      }
+      const [width, height] = [Math.round(element.clientWidth * scale), Math.round(element.clientHeight * scale)];
+      if (element.width !== width || element.height !== height) Object.assign(element, { width, height });
+      // Drawn as the top edge. The left one is the same with across and down swapped, so it goes up from the microphone
+      const [long, deep] = side === "top" ? [element.clientWidth, element.clientHeight] : [element.clientHeight, element.clientWidth];
+      if (side === "top") pen.setTransform(scale, 0, 0, scale, 0, 0);
+      else pen.setTransform(0, scale, scale, 0, 0, 0);
+
       // Moves a little of the way each time, because sound jumps about too much to draw as it is
       const last = levels.current[0] ?? 0;
-      levels.current = [last + (level - last) * follows, ...levels.current].slice(0, Math.ceil(width / STEP) + 1);
+      const now = moving && !still ? level.current : 0;
+      levels.current = [last + (now - last) * follows, ...levels.current].slice(0, Math.ceil(long / step) + 1);
       drawn.current++;
 
-      pen.setTransform(scale, 0, 0, scale, 0, 0);
-      pen.clearRect(0, 0, width, height);
+      pen.clearRect(0, 0, long, deep);
       pen.fillStyle = getComputedStyle(element).color;
       pen.beginPath();
-      pen.moveTo(width, height);
-      const middle = height / 2;
-      for (let i = 0; i * STEP <= width + STEP; i++) {
+      pen.moveTo(long, deep);
+      const middle = deep / 2;
+      for (let i = 0; i * step <= long + step; i++) {
         // Tied to when it was heard, so the shape travels instead of wobbling in place
-        pen.lineTo(width - i * STEP, middle - wave(drawn.current - i) * (levels.current[i] ?? 0) * (middle - 2));
+        pen.lineTo(long - i * step, middle - wave(drawn.current - i) * (levels.current[i] ?? 0) * (middle - 2));
       }
-      pen.lineTo(0, height);
+      pen.lineTo(0, deep);
       pen.fill();
-      if (sound || levels.current.some((one) => one > 0.01)) frame = requestAnimationFrame(draw);
+      if (moving || levels.current.some((one) => one > 0.01)) frame = requestAnimationFrame(draw);
     }
     draw();
-    return () => cancelAnimationFrame(frame);
-  }, [sound, whose]);
+    const resized = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      draw();
+    });
+    resized.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+    };
+  }, [level, whose, moving, side]);
 
-  return (
-    <canvas
-      ref={canvas}
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 bottom-full -mb-px h-13 w-full ${whose === "you" ? "text-brand" : "text-voice"}`}
-    />
-  );
+  // Beside the page it lies on the panel's own edge. Above the panel there's text, so it goes over that
+  const place = side === "top" ? "inset-x-0 bottom-full -mb-px h-13 w-full" : "inset-y-0 left-0 h-full w-13 -translate-x-1/2";
+  return <canvas ref={canvas} aria-hidden="true" className={`pointer-events-none absolute ${place} ${whose === "you" ? "text-brand" : "text-voice"}`} />;
 }

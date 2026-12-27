@@ -1,104 +1,58 @@
-import { Problem } from "./api";
+import { Blocked, connect, type Hearing, type Listening } from "@shared/listening";
+import { getReply, Problem } from "@shared/server";
+import type { Sound } from "@shared/useTalk";
 
-export type Listening = {
-  /** For drawing the sound. */
-  sound: AnalyserNode;
-  /** Stops the microphone and waits for the last words. */
-  finish: () => void;
-  /** Stops and forgets. */
-  cancel: () => void;
-};
+let audio: AudioContext | undefined;
+let hasWorklet = false;
 
-type Handlers = {
-  /** Everything up to the last pause, then what's being said now. */
-  words: (before: string, now: string) => void;
-  /** Called once, with everything that was heard. */
-  end: (text: string) => void;
-  problem: (message: string) => void;
-};
 
-const withWorklet = new WeakSet<AudioContext>();
-const LONGEST_WAIT_FOR_LAST_WORDS = 6000;
+/** Reports how loud it is, from 0 to 1, for every frame that's drawn. Returns a way to stop. */
+function measure(context: AudioContext, source: AudioNode, level: (level: number) => void): () => void {
+  const meter = context.createAnalyser();
+  meter.fftSize = 512;
+  source.connect(meter);
+  const samples = new Float32Array(meter.fftSize);
+  let frame = requestAnimationFrame(function look() {
+    meter.getFloatTimeDomainData(samples);
+    level(Math.min(Math.sqrt(samples.reduce((all, sample) => all + sample * sample, 0) / samples.length) * 7, 1));
+    frame = requestAnimationFrame(look);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    level(0);
+  };
+}
 
 /** Listens until told to stop, and passes on words as they're heard. Sound only goes to our server. */
-export async function listen(splitId: string, audio: AudioContext, on: Handlers): Promise<Listening> {
+export async function listen(path: string, on: Hearing): Promise<Listening> {
+  // Before waiting for anything, because browsers only let a tap or a key press turn sound on
+  const context = (audio ??= new AudioContext());
+  context.resume();
   const stream = await openMicrophone();
-  try {
-    if (!withWorklet.has(audio)) {
-      await audio.audioWorklet.addModule("/microphone.js");
-      withWorklet.add(audio);
-    }
-  } catch {
+  const turnOff = () => {
     for (const track of stream.getTracks()) track.stop();
+  };
+  try {
+    await context.resume();
+    if (!hasWorklet) await context.audioWorklet.addModule("/microphone.js");
+    hasWorklet = true;
+  } catch {
+    turnOff();
     throw new Problem("This browser can’t send sound. Type it instead.");
   }
 
-  const microphone = audio.createMediaStreamSource(stream);
-  const recorder = new AudioWorkletNode(audio, "microphone", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
-  const sound = audio.createAnalyser();
-  sound.fftSize = 512;
-  microphone.connect(sound);
-  microphone.connect(recorder);
-
-  const address = new URL(`/api/splits/${splitId}/listen`, location.href);
-  address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
-  const socket = new WebSocket(address);
-
-  const parts = new Map<number, string>();
-  // What's said before the connection opens is kept, so the first word isn't lost
-  let waiting: ArrayBuffer[] = [];
-  let ended = false;
-  let giveUp: ReturnType<typeof setTimeout> | undefined;
-  const inOrder = () => [...parts.keys()].sort((a, b) => a - b).map((part) => parts.get(part) ?? "");
-  const heard = () => inOrder().join(" ").trim();
-
-  function stopMicrophone() {
+  const microphone = context.createMediaStreamSource(stream);
+  const recorder = new AudioWorkletNode(context, "microphone", { numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
+  const stopMeasuring = measure(context, microphone, on.level);
+  const line = connect(path, on, () => {
     recorder.port.onmessage = null;
     microphone.disconnect();
-    for (const track of stream.getTracks()) track.stop();
-  }
-  function end(report?: () => void) {
-    if (ended) return;
-    ended = true;
-    clearTimeout(giveUp);
-    stopMicrophone();
-    socket.close();
-    report?.();
-  }
-
-  recorder.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(data);
-    else waiting.push(data);
-  };
-  socket.onopen = () => {
-    for (const chunk of waiting) socket.send(chunk);
-    waiting = [];
-    if (giveUp) socket.send("done");
-  };
-  socket.onmessage = ({ data }: MessageEvent<string>) => {
-    const message = JSON.parse(data) as { part: number; text: string; done?: true; problem?: string };
-    if (message.done) end(() => on.end(heard()));
-    else if (message.problem) end(() => (heard() ? on.end(heard()) : on.problem(message.problem as string)));
-    else {
-      parts.set(message.part, message.text);
-      const said = inOrder();
-      on.words(said.slice(0, -1).join(" ").trim(), said.at(-1) ?? "");
-    }
-  };
-  // Dropped halfway: use what was heard so far
-  socket.onclose = () =>
-    end(() => (heard() ? on.end(heard()) : on.problem("The connection dropped. Try again, or type it instead.")));
-
-  return {
-    sound,
-    finish() {
-      if (ended || giveUp) return;
-      stopMicrophone();
-      giveUp = setTimeout(() => end(() => on.end(heard())), LONGEST_WAIT_FOR_LAST_WORDS);
-      if (socket.readyState === WebSocket.OPEN) socket.send("done");
-    },
-    cancel: () => end(),
-  };
+    stopMeasuring();
+    turnOff();
+  });
+  recorder.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) => line.send(data);
+  microphone.connect(recorder);
+  return line;
 }
 
 async function openMicrophone(): Promise<MediaStream> {
@@ -110,8 +64,43 @@ async function openMicrophone(): Promise<MediaStream> {
   } catch (error) {
     const reason = error instanceof DOMException ? error.name : "";
     if (reason === "NotAllowedError")
-      throw new Problem("The microphone is blocked. Allow it in your browser’s settings for this site, or type it instead.");
+      throw new Blocked("The microphone is blocked. Allow it in your browser’s settings for this site, or type it instead.");
     if (reason === "NotFoundError") throw new Problem("No microphone was found. Type it instead.");
     throw new Problem("The microphone couldn’t start. Another app may be using it.");
   }
 }
+
+/** Says the last reply out loud. The reply is on screen anyway, so not being able to isn't a problem to report. */
+export const speak: Sound["speak"] = (path, on) => {
+  let stopped = false;
+  let player: AudioBufferSourceNode | undefined;
+  let stopMeasuring: (() => void) | undefined;
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    if (player) player.onended = null;
+    player?.stop();
+    stopMeasuring?.();
+  }
+  function end(spoken: boolean) {
+    if (stopped) return;
+    stop();
+    on.end(spoken);
+  }
+
+  async function play() {
+    const context = audio;
+    if (context?.state !== "running") return end(false);
+    const reply = await context.decodeAudioData(await getReply(path));
+    if (stopped) return;
+    player = context.createBufferSource();
+    player.buffer = reply;
+    player.connect(context.destination);
+    stopMeasuring = measure(context, player, on.level);
+    player.onended = () => end(true);
+    player.start();
+  }
+  play().catch(() => end(false));
+  return stop;
+};

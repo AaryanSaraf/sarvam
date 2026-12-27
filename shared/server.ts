@@ -1,9 +1,7 @@
-import type { Cover } from "./ui/Khata.tsx";
-import type { FaceName } from "./ui/Face.tsx";
 import type { Had } from "./units.ts";
 
-/** Over USB, `adb reverse tcp:8000 tcp:8000` makes this reach the server on the Mac. See README.md. */
-export const SERVER = process.env.EXPO_PUBLIC_SERVER ?? "http://localhost:8000";
+export type FaceName = "crop" | "beard" | "long" | "curls" | "bun";
+export type Cover = "red" | "blue" | "green";
 
 /* The shapes in server/splits. Money is whole paise. */
 export type Person = { id: string; name: string; face: FaceName | null; colour: number | null; friend: string | null };
@@ -100,6 +98,21 @@ export type Home = {
   groups: GroupRow[];
   me: Me;
   unfinished: { split: string; what: string; amount: number } | null;
+  /** The newest ones they're part of, in groups or not. */
+  recent: ExpenseRow[];
+};
+export type ExpenseRow = {
+  split: string;
+  what: string;
+  category: Category;
+  day: string;
+  /** Their name, or "You". */
+  payer: string;
+  amount: number;
+  /** What it does to their balance: lent above zero, borrowed below. */
+  mine: number;
+  /** The group's name. */
+  group: string | null;
 };
 export type AnswerLine = {
   kind: "expense" | "payment" | "other";
@@ -122,7 +135,7 @@ export type Answer = {
 export type Transfer = { by: string; to: string; amount: number };
 export type GroupPage = GroupRow & {
   members: Friend[];
-  expenses: { split: string; what: string; category: Category; day: string; paid_by: string; amount: number; mine: number }[];
+  expenses: ExpenseRow[];
   payments: { batch: string; day: string; by: string; to: string; amount: number }[];
   transfers: Transfer[];
 };
@@ -164,15 +177,32 @@ export function inWords(error: unknown): string {
   return error instanceof Problem ? error.message : "Something went wrong. Try again.";
 }
 
+/** Runs something and says what went wrong, or "". */
+export async function attempt(action: () => Promise<unknown>): Promise<string> {
+  try {
+    await action();
+    return "";
+  } catch (error) {
+    return inWords(error);
+  }
+}
+
 const LONGEST_WAIT = 60_000;
+
+let server = "";
+
+/** Where the server is. Said once, before anything is asked of it. */
+export function talkTo(address: string) {
+  server = address;
+}
 
 async function call(path: string, init?: RequestInit): Promise<Response> {
   let answer: Response;
   const giveUp = new AbortController();
   const timer = setTimeout(() => giveUp.abort(), LONGEST_WAIT);
   try {
-    // The cookie that comes back is what makes this phone's ledger theirs
-    answer = await fetch(`${SERVER}/api${path}`, { ...init, credentials: "include", signal: giveUp.signal });
+    // The cookie that comes back is what makes this ledger theirs
+    answer = await fetch(`${server}/api${path}`, { ...init, credentials: "include", signal: giveUp.signal });
   } catch {
     throw new Problem("Can’t reach PaiSay. Check your connection and try again.");
   } finally {
@@ -191,7 +221,7 @@ async function send<T>(path: string, method = "GET", body?: unknown): Promise<T>
 
 // --- Splits
 
-/** With a photo or PDF, the server starts reading it. `bill` is a file from expo-file-system. */
+/** With a photo or PDF, the server starts reading it. */
 export async function startSplit(bill?: Blob, group?: string): Promise<View> {
   const body = new FormData();
   if (bill) body.append("bill", bill);
@@ -241,7 +271,7 @@ export const makeLink = (friend: string, group?: string) => send<{ url: string; 
 // --- Voice. `path` is "/home", or a split's.
 
 export const getReply = async (path: string) => (await call(`${path}/reply.mp3`)).arrayBuffer();
-export const listenAddress = (path: string) => `${SERVER.replace(/^http/, "ws")}/api${path}/listen`;
+export const listenAddress = (path: string) => `${server.replace(/^http/, "ws")}/api${path}/listen`;
 
 export function newId(prefix: string, taken: { id: string }[]): string {
   const used = new Set(taken.map((part) => part.id));

@@ -1,5 +1,5 @@
 import { rupees } from "./money.ts";
-import type { Draft, Extra, Item, View } from "./server.ts";
+import type { Category, Draft, Extra, FaceName, Item, View } from "./server.ts";
 import { isMoreThanOne, left, show } from "./units.ts";
 
 /** What to call someone on screen. The speaker is "Me" on the server until they give a name. */
@@ -96,3 +96,24 @@ export function asText({ draft, sums }: View): string {
   const what = draft.no_bill ? draft.items[0]?.name : draft.place;
   return `${what || "Bill"}, ${rupees(sums.total)}\n\n${lines.join("\n")}`;
 }
+
+export const faceNames: Record<FaceName, string> = {
+  crop: "Short hair",
+  beard: "Beard",
+  long: "Long hair",
+  curls: "Curls and glasses",
+  bun: "Hair in a bun",
+};
+
+export const categoryNames: Record<Category, string> = {
+  food: "Food",
+  groceries: "Groceries",
+  travel: "Travel",
+  bike: "Bike",
+  stay: "Stay",
+  fuel: "Fuel",
+  bills: "Bills",
+  shopping: "Shopping",
+  fun: "Going out",
+  other: "Other",
+};

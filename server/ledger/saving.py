@@ -10,7 +10,7 @@ from typing import Literal
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from server.ledger.days import in_india
+from server.days import in_india
 from server.ledger.people import become_friends
 from server.models import (
     Expense,

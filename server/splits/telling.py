@@ -13,12 +13,12 @@ from fractions import Fraction
 
 from pydantic import Field, ValidationError
 
-from server.ledger.days import day_said
+from server.days import day_said
 from server.ledger.people import sound_alike
 from server.sarvam.chat import ask_json
 from server.sarvam.decide import decide_several
 from server.splits.changes import MISSED, Changes, paise
-from server.splits.confirm import IS_UNDO, ONLY_UNDO
+from server.splits.confirm import is_undo
 from server.splits.draft import ME, MOST_MONEY, UNNAMED, Draft, Item
 from server.splits.hearing import Reply, _Said
 from server.splits.prompts import Known, Turn, called, told_conversation
@@ -42,7 +42,6 @@ _KIND = "What was the money in speaker_said or noted_before spent on?"
 _LANGUAGE = "Which language is speaker_said in? Ignore names of people and things."
 _TOPICS = {
     "money": "Does speaker_said mention a discount, coupon, offer, cashback or tip?",
-    "undo": ONLY_UNDO,
 }
 
 
@@ -83,7 +82,8 @@ class Told(_Said):
 
 def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
     changes, noted = Changes(draft), describe(draft, around)
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(4) as pool:
+        undo = pool.submit(is_undo, turn.said)
         state = around.known.state() | {"noted_before": noted} | turn.state()
         picks = {"kind": (_KIND, CATEGORIES), "language": (_LANGUAGE, LANGUAGES)}
         routed = pool.submit(decide_several, state, _TOPICS, picks)
@@ -97,7 +97,7 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
             changes.ask(MISSED)
         told = check(spelt_like_friends(told, turn.said, around), draft, state, around)
         apply(changes, told, around)
-        if topic["undo"] >= IS_UNDO:
+        if undo.result():
             return Understood(Changes(draft), spoken, "", undo=True)
         if told.what or not draft.items:
             kind, sure = picked["kind"]

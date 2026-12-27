@@ -2,15 +2,19 @@
 @import "./fonts.css";
 @import "./tokens.css";
 
-/* A phone on its side has no height to spare, so the voice panel goes next to the bill.
-   Anything else that's wide shows the phone on a desk. */
-@custom-variant sideways (@media (min-width: 35rem) and (max-height: 30rem));
-@custom-variant desk (@media (min-width: 40rem) and (min-height: 30.01rem));
+/* A computer: the people on the left, the page in the middle, and the voice down the right side.
+   `beside` is that, or a phone on its side, which has no height to spare under the page either. */
+@custom-variant beside {
+  @media ((min-width: 64rem) and (min-height: 30.01rem)) or ((min-width: 35rem) and (max-height: 30rem)) {
+    @slot;
+  }
+}
+/* After `beside`, so it wins where both apply */
+@custom-variant wide (@media (min-width: 64rem) and (min-height: 30.01rem));
 
 @theme inline {
   --color-*: initial;
   --color-background: var(--background);
-  --color-desk: var(--desk);
   --color-sheet: var(--sheet);
   --color-raised: var(--raised);
   --color-line: var(--line);
@@ -27,6 +31,10 @@
   --color-money-in: var(--money-in);
   --color-money-owed: var(--money-owed);
   --color-focus: var(--focus);
+  --color-scrim: var(--scrim);
+  --color-khata-label: var(--khata-label);
+  --color-khata-ink: var(--khata-ink);
+  --color-on-khata: var(--on-khata);
 
   --font-sans:
     "Anek Latin Variable", "Anek Devanagari Variable", "Anek Bangla Variable", "Anek Gujarati Variable",
@@ -38,7 +46,6 @@
 
   --shadow-paper: var(--shadow-paper);
   --shadow-button: var(--shadow-button);
-  --shadow-phone: var(--shadow-phone);
 
   --animate-scan: scan 2.4s ease-in-out infinite alternate;
   @keyframes scan {
@@ -54,6 +61,34 @@
       opacity: 0;
       translate: 0 -14px;
       scale: 0.6;
+    }
+  }
+
+  /* A ring that keeps going out from the microphone while it's open */
+  --animate-ring: ring 1.4s ease-out infinite;
+  @keyframes ring {
+    from {
+      opacity: 0.5;
+    }
+    to {
+      opacity: 0;
+      scale: 1.45;
+    }
+  }
+
+  --animate-late: late 0.2s 0.6s both;
+  @keyframes late {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* What the microphone brought back */
+  --animate-rise: rise 0.35s var(--ease-settle) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 1.5rem;
     }
   }
 
@@ -90,7 +125,7 @@
 @utility marked {
   margin-inline: -5px;
   padding-inline: 5px;
-  background: linear-gradient(var(--brand), var(--brand)) 0 50% / 100% 76% no-repeat;
+  background: linear-gradient(var(--highlight), var(--highlight)) 0 50% / 100% 76% no-repeat;
   box-decoration-break: clone;
   animation: mark 0.45s var(--ease-settle) both;
 }

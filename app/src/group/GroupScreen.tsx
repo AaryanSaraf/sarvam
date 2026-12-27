@@ -2,12 +2,12 @@ import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Rect } from "react-native-svg";
+import { onDay } from "@shared/days";
+import { rupees } from "@shared/money";
 
-import { onDay } from "../days";
 import { HomeTalk } from "../home/HomeTalk";
 import { askToTakeBack } from "../home/PaySheet";
 import { useLoaded } from "../ledger";
-import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { type Friend, getGroup, getHome, type GroupPage } from "../server";
 import { themed } from "../theme";
@@ -119,7 +119,7 @@ function Spent({ group }: { group: GroupPage }) {
   const toast = useToast();
   const name = (id: string) => group.members.find((one) => one.id === id)?.name ?? "Someone";
   const lines: { key: string; day: string; line: ReactNode }[] = [
-    ...group.expenses.map(({ split, day, what, category, paid_by, amount, mine }) => ({
+    ...group.expenses.map(({ split, day, what, category, payer, amount, mine }) => ({
       key: split,
       day,
       line: (
@@ -129,7 +129,7 @@ function Spent({ group }: { group: GroupPage }) {
             <Words size={18} line={23} weight={600} numberOfLines={1}>
               {what}
             </Words>
-            <Words size={15} line={19} tone={color.muted} numberOfLines={1}>{`${paid_by === "me" ? "You" : name(paid_by)} paid ${rupees(amount)}`}</Words>
+            <Words size={15} line={19} tone={color.muted} numberOfLines={1}>{`${payer} paid ${rupees(amount)}`}</Words>
           </View>
           {mine ? (
             <View style={{ alignItems: "flex-end" }}>

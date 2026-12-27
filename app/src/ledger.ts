@@ -1,26 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useChanges } from "@shared/ledger";
 
 import { useScreen } from "./nav";
 import { getHome, type Home, inWords, type Me, Problem } from "./server";
-
-let changes = 0;
-const watching = new Set<() => void>();
-
-/** Something was saved, undone or paid, so every number on screen has to be fetched again. */
-export function ledgerChanged() {
-  changes++;
-  for (const onChange of watching) onChange();
-}
-
-function useChanges(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      watching.add(onChange);
-      return () => watching.delete(onChange);
-    },
-    () => changes,
-  );
-}
 
 /** Something from the server, fetched again whenever they come back to this screen or the ledger changes. */
 export function useLoaded<T>(load: () => Promise<T>) {
@@ -60,13 +42,3 @@ export async function loadHome(): Promise<Home> {
 }
 /** The person themself, as Home last had them, for drawing their face. */
 export const whoAmI = () => ({ id: "me", name: me.name ?? "You", face: me.face });
-
-/** Runs something and says what went wrong, or "". */
-export async function attempt(action: () => Promise<unknown>): Promise<string> {
-  try {
-    await action();
-    return "";
-  } catch (error) {
-    return inWords(error);
-  }
-}

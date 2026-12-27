@@ -82,18 +82,25 @@ def test_home_comes_to_what_the_design_shows(client, goa, flat):
 def test_a_group_lists_its_expenses_and_settles_in_few_payments(client, goa):
     page = ok(client.get(f"/api/groups/{goa['id']}"))
     names = {member["id"]: member["name"] for member in page["members"]} | {"me": "me"}
-    assert {one["what"]: (names[one["paid_by"]], one["mine"]) for one in page["expenses"]} == {
-        "Villa in Anjuna": ("me", 3600_00),
+    assert {one["what"]: (one["payer"], one["mine"]) for one in page["expenses"]} == {
+        "Villa in Anjuna": ("You", 3600_00),
         "Beach shack": ("Priya", -380_00),
-        "Scooters": ("me", 1200_00),
+        "Scooters": ("You", 1200_00),
         "Petrol": ("Karan", -280_00),
-        "Fish thali": ("me", 720_00),
+        "Fish thali": ("You", 720_00),
     }
     assert [(names[one["by"]], names[one["to"]], one["amount"]) for one in page["transfers"]] == [
         ("Rahul", "me", 2500_00),
         ("Karan", "me", 1380_00),
         ("Priya", "me", 980_00),
     ]
+
+
+def test_home_lists_the_latest_expenses(client, goa):
+    told(client, "Cab", 300_00, people=["Rahul"], day="2026-12-20")
+    latest, *others = ok(client.get("/api/home"))["recent"]
+    assert (latest["what"], latest["group"], latest["mine"]) == ("Cab", None, 150_00)
+    assert {(one["group"]) for one in others} == {"Goa trip"} and len(others) == 5
 
 
 def test_a_friend_shows_what_their_number_is_made_of(client, goa):

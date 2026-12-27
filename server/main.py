@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.gzip import GZipMiddleware
 
 from server import guests
 from server.config import sarvam_key
@@ -20,6 +21,8 @@ log = logging.getLogger("paisay")
 WEB = Path(__file__).parent.parent / "web" / "dist"
 
 app = FastAPI(title="PaiSay", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+# The website's script is a third of the size this way
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.include_router(guests.router)
 app.include_router(splits.router)
 app.include_router(ledger.router)

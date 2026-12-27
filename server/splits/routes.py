@@ -147,33 +147,6 @@ def stage_after_reading(draft: Draft) -> Stage:
     return "split" if adds_up else "check"
 
 
-class Earlier(BaseModel):
-    id: uuid.UUID
-    created_at: str
-    place: str
-    total: int
-    people: list[str]
-
-
-@router.get("")
-def earlier(user: CurrentUser, db: Db) -> list[Earlier]:
-    query = select(Split).where(Split.user_id == user.id, Split.stage != "reading")
-    found = []
-    for split in db.scalars(query.order_by(Split.created_at.desc()).limit(20)):
-        draft = Draft.model_validate(split.draft)
-        if draft.items:
-            found.append(
-                Earlier(
-                    id=split.id,
-                    created_at=split.created_at.isoformat(),
-                    place=draft.place,
-                    total=work_out(draft).total,
-                    people=[person.name for person in draft.people if person.id != ME],
-                )
-            )
-    return found
-
-
 @router.get("/{split_id}")
 def show(split_id: uuid.UUID, user: CurrentUser, db: Db) -> View:
     if theirs := shared.view(db, user, split_id):

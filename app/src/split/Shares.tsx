@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
+import { rupees } from "@shared/money";
+import { called, whatChanged, whatTheyHad } from "@shared/names";
 
-import { rupees } from "../money";
-import { called, whatChanged, whatTheyHad } from "../names";
 import type { Draft, Friend, Sums, View as Split } from "../server";
 import { themed } from "../theme";
 import { color } from "../tokens";

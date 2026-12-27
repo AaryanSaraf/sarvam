@@ -5,11 +5,10 @@ from collections.abc import AsyncIterator
 from fastapi import HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from server.sarvam import SarvamProblem
-from server.sarvam.dictation import SAMPLE_RATE, dictate
+from server.sarvam.dictation import BYTES_PER_SECOND, dictate
 from server.sarvam.speech import speak
 
-LONGEST_TALK = 180 * SAMPLE_RATE * 2  # three minutes of 16-bit sound
-BYTES_PER_SECOND = SAMPLE_RATE * 2
+LONGEST_TALK = 180 * BYTES_PER_SECOND
 
 
 async def listen(socket: WebSocket, names: list[str] | None) -> None:

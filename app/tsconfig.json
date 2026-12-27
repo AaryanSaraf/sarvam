@@ -6,6 +6,19 @@
     "noUncheckedIndexedAccess": true,
     "types": [
       "node"
-    ]
-  }
+    ],
+    "paths": {
+      "@shared/*": [
+        "../shared/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../shared/*.ts"
+  ]
 }

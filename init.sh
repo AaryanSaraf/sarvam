@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs what's missing, starts the database, then runs every check at once.
-# ./init.sh live also tests against the real Sarvam: about 2 minutes and Rs 6 of credit.
+# ./init.sh live also tests against the real Sarvam: about 6 minutes and Rs 6 of credit.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -19,14 +19,14 @@ uv sync --quiet
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-names=("server tests" "lint" "format" "app tests" "app types" "web tests" "web build")
+names=("server tests" "lint" "format" "app tests" "app types" "shared tests" "web build")
 commands=(
   "uv run pytest -q --ignore tests/live"
   "uv run ruff check ."
   "uv run ruff format --check ."
   "npm --prefix app test"
   "npm --prefix app run typecheck"
-  "npm --prefix web test"
+  "node --test shared/*.test.ts"
   "npm --prefix web run build"
 )
 

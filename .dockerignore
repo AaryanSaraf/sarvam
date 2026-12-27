@@ -3,6 +3,7 @@
 !uv.lock
 !alembic.ini
 !server
+!shared
 !web
 **/__pycache__
 web/node_modules

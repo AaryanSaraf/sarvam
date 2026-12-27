@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ledgerChanged } from "@shared/ledger";
 
-import { attempt, ledgerChanged, useLoaded } from "../ledger";
+import { useLoaded } from "../ledger";
 import { useNav, useStatusBar } from "../nav";
-import { changeMe, getHome, getInvite, takeName } from "../server";
+import { attempt, changeMe, getHome, getInvite, takeName } from "../server";
 import { changeSettings } from "../settings";
 import { themed } from "../theme";
 import { color } from "../tokens";

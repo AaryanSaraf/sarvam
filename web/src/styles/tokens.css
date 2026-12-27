@@ -1,11 +1,9 @@
-/* Design tokens. Components use these names, never raw colours. Light only in this version.
-   Every text colour here is at least 4.9:1 on the backgrounds it's meant for. */
+/* Design tokens, the same as the app's in app/src/tokens.ts. Components use these names, never raw
+   colours. Every text colour here is at least 4.5:1 on the backgrounds it's meant for. */
 :root {
   color-scheme: light;
 
   --background: #faf7f0;
-  /* Behind the phone, on a wide screen */
-  --desk: #e6dfd0;
   --sheet: #ffffff;
   --raised: #f0ebe0;
   --line: #e4ddcf;
@@ -17,6 +15,7 @@
 
   /* You: your voice, the microphone, the main button, the highlighter on a dish */
   --brand: #f0b429;
+  --highlight: #f0b429;
   --on-brand: #12100d;
   --on-brand-muted: #4a3807;
 
@@ -29,6 +28,8 @@
   --money-in: #0f7a45;
   --money-owed: #bf3128;
   --focus: #257de0;
+  /* Behind something that covers the page */
+  --scrim: rgb(23 20 15 / 0.4);
 
   /* Everyone gets a colour, and it stays theirs. The deep one is for their initial and clothes. */
   --friend-1: #ffd97a;
@@ -59,10 +60,84 @@
   --skin-4: #a9683d;
   --skin-4-shade: #8c5330;
 
+  /* A group is drawn as a khata: a shopkeeper's cloth-bound ledger */
+  --khata-red: #b3261e;
+  --khata-red-spine: #8c1a14;
+  --khata-red-stitch: #f6cfc9;
+  --khata-blue: #28478f;
+  --khata-blue-spine: #1b336b;
+  --khata-blue-stitch: #c9d8f6;
+  --khata-green: #1c6b4c;
+  --khata-green-spine: #124c35;
+  --khata-green-stitch: #c3e6d6;
+  --khata-pages: #efe6d2;
+  --khata-label: #fffdf6;
+  --khata-ink: #17140f;
+  --on-khata: #ffffff;
+
+  /* What the money went on */
+  --tint-stay: #e6defb;
+  --tint-stay-icon: #4a30a8;
+  --tint-travel: #d9e8fb;
+  --tint-travel-icon: #16447f;
+  --tint-food: #fde3c4;
+  --tint-food-icon: #8a4100;
+  --tint-green: #d2eee1;
+  --tint-green-icon: #0b5438;
+  --tint-bills: #fbe7a9;
+  --tint-bills-icon: #5f4700;
+  --tint-pink: #fbd9e6;
+  --tint-pink-icon: #8a1650;
+  --tint-other: #f0ebe0;
+  --tint-other-icon: #6a6256;
+
   --shadow-paper: 0 1px 2px rgb(23 20 15 / 0.08), 0 10px 30px rgb(23 20 15 / 0.07);
   --shadow-button: 0 1px 2px rgb(23 20 15 / 0.1), 0 4px 12px rgb(23 20 15 / 0.06);
-  --shadow-phone: 0 2px 6px rgb(23 20 15 / 0.08), 0 30px 80px rgb(23 20 15 / 0.18);
 
   --ease-settle: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #16120d;
+  --sheet: #231d16;
+  --raised: #322b21;
+  --line: #3d3529;
+  --tear: #5c513f;
+
+  --text: #f5eee1;
+  --muted: #b8ad9b;
+
+  --highlight: #6e510d;
+
+  /* Lighter than the page, where black would vanish */
+  --voice: #2d261b;
+  --voice-raised: #443a2c;
+  --on-voice: #f7f0e4;
+  --on-voice-muted: #c2b7a4;
+
+  --money-in: #74d39c;
+  --money-owed: #ff9a8c;
+  --focus: #7db4f5;
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --tint-stay: #3a2d6e;
+  --tint-stay-icon: #d9cdfb;
+  --tint-travel: #1f3d63;
+  --tint-travel-icon: #c5dcf8;
+  --tint-food: #5f3410;
+  --tint-food-icon: #fbd3a6;
+  --tint-green: #17462f;
+  --tint-green-icon: #bfe8d3;
+  --tint-bills: #54430f;
+  --tint-bills-icon: #f7dd8c;
+  --tint-pink: #5e2140;
+  --tint-pink-icon: #f8c6da;
+  --tint-other: #322b21;
+  --tint-other-icon: #b8ad9b;
+
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 30px rgb(0 0 0 / 0.25);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.35);
 }

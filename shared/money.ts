@@ -1,4 +1,4 @@
-/** Money is whole paise everywhere. This is the only place in the app where it becomes rupees. */
+/** Money is whole paise everywhere. This is the only place where the app and the website turn it into rupees. */
 export function rupees(paise: number): string {
   const whole = String(Math.floor(Math.abs(paise) / 100));
   const part = Math.abs(paise) % 100;

@@ -33,6 +33,14 @@ DOING = {
 }
 _SAME = "Answering what they were asked, or correcting what's in noted_before, like another amount or name"
 _DOING = "What is the speaker doing in speaker_said?"
+_WENT = (
+    "What happened in speaker_said?",
+    {
+        "handed": "Money went straight from one friend to another, to give back, to settle, to lend, or as "
+        "their part of something",
+        "bought": "Someone paid for food, travel, a thing or a service, for themselves or with friends",
+    },
+)
 _LANGUAGE = "Which language is speaker_said in? Ignore names of people and things."
 # One choice alone takes "auto ke 120" for a question now and then. These help to tell
 _HINTS = {
@@ -60,13 +68,15 @@ def what_is_it(turn: Turn, around: Around, language: str, noted: str = "") -> He
     """`noted` is what's waiting for a yes, and then it can also be "same": more about that."""
     state = around.known.state() | ({"noted_before": noted} if noted else {}) | turn.state()
     options = DOING | ({"same": _SAME} if noted else {})
-    picks = {"doing": (_DOING, options), "language": (_LANGUAGE, LANGUAGES)}
+    picks = {"doing": (_DOING, options), "went": _WENT, "language": (_LANGUAGE, LANGUAGES)}
     chance, picked = decide_several(state, _HINTS, picks)
     spoken, certain = picked["language"]
-    return Heard(_doing(chance, picked["doing"][0]), spoken if certain >= SURE else language)
+    went, sure = picked["went"]
+    handed_over = sure if went == "handed" else 1 - sure
+    return Heard(_doing(chance, picked["doing"][0], handed_over), spoken if certain >= SURE else language)
 
 
-def _doing(chance: dict[str, float], pick: str) -> str:
+def _doing(chance: dict[str, float], pick: str, handed_over: float) -> str:
     """Where the answers separate, measured with tests/live/home.py."""
     if pick == "same":
         return pick
@@ -76,7 +86,11 @@ def _doing(chance: dict[str, float], pick: str) -> str:
         return "undo"
     if chance["asks"] >= 0.42:
         return "other" if pick == "other" and chance["wants"] < 0.5 else "question"
-    if chance["spent"] + chance["bought"] >= 0.87:  # expenses came to 1.01 or more, paybacks to 0.74 or less
+    # "I gave Tara 150 for the wifi" names what it was for, but isn't a new expense. Money from one friend
+    # to another scored 0.81 or more, expenses 0.65 or less
+    if handed_over >= 0.73:
+        return "payback"
+    if chance["spent"] + chance["bought"] >= 0.5:  # expenses came to 0.68 or more, other paybacks to 0.12
         return "expense"
     return "payback" if max(chance["settled"], chance["handed"]) >= 0.5 else "other"
 
@@ -170,6 +184,8 @@ class Payback:
     amount: int | None = None
     everything: bool = False
     group: str | None = None
+    either_way: bool = False
+    """They're settled, without a word on who paid. What was owed says that."""
     problem: str = ""
 
     def in_words(self, book: Book) -> str:
@@ -188,12 +204,18 @@ class _PaybackSaid(_Said):
     amount: str | None = None
 
 
+_SAYS_WHO = (
+    "Does speaker_said say who gave money or whose debt it was, like 'Rahul ne diye', 'I paid' or 'my dues'?"
+)
+
+
 def hear_payback(turn: Turn, book: Book, around: Around, noted: Payback) -> Payback:
     """What was said this time, on top of what's `noted`."""
     names = {id_: friend.called for id_, friend in book.friends.items()}
     asks = {f"to_me {id_}": f"Did {name} give money to the speaker?" for id_, name in names.items()}
     asks |= {f"by_me {id_}": f"Did the speaker give money to {name}?" for id_, name in names.items()}
     asks["all"] = "Does the speaker say that all of it was paid, or that everything is settled now?"
+    asks["who"] = _SAYS_WHO
     asks |= _asks_about_groups(book.groups)
     state = around.known.state() | turn.state()
     with ThreadPoolExecutor(2) as pool:
@@ -223,6 +245,8 @@ def hear_payback(turn: Turn, book: Book, around: Around, noted: Payback) -> Payb
         found.amount, found.everything = abs(amount), False
     elif chance["all"] >= 0.5:
         found.amount, found.everything = None, True
+        # The ones that say it scored 0.84 or more, and "Priya and I are settled" 0.55 at most
+        found.either_way = chance["who"] < 0.7 and not noted.by
     return found
 
 

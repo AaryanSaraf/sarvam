@@ -18,9 +18,9 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from server.days import in_india
 from server.ledger import people, saving
 from server.ledger.book import GroupView, around
-from server.ledger.days import in_india
 from server.models import Friend, Group, Split, User
 from server.sarvam.decide import decide_several
 from server.splits import replies
@@ -181,6 +181,8 @@ class _Moment:
     friends: Sequence[Friend]
     can_save: bool
     """The last thing asked was whether to save it."""
+    is_saved: bool
+    """Just as it is now, so there's nothing to offer."""
 
     def understood(self, db: Session, user: User, text: str) -> Understood:
         before, turn = self.before.model_copy(deep=True), Turn(self.question.text, text, self.last.heard)
@@ -207,7 +209,8 @@ def _moment(db: Session, user: User, split: Split) -> _Moment:
     else:  # after a change by hand, it's on the screen instead
         question = replies.what_next(people.as_called(before, friends), work_out(before), [], last.asked)
     can_save = question.topic == "done" and saving.not_yet(before) is None
-    moment = _Moment(split.id, split.version, before, older, last, question, friends, can_save)
+    is_saved = saving.how_saved(db, split, before) == "yes"
+    moment = _Moment(split.id, split.version, before, older, last, question, friends, can_save, is_saved)
     db.commit()  # gives the connection back while the models think
     return moment
 
@@ -260,7 +263,7 @@ def hear(db: Session, user: User, split: Split, text: str) -> None:
             text = f"{done} {text}"
         elif not changed and not heard.changes.problems and not answered:
             about = "anything new" if draft.no_bill else "anything about the bill"
-            text = f"I didn't hear {about} in that. {text}"
+            text = f"I didn't hear {about} in that." + ("" if now.is_saved else f" {text}")
         talk.topic, talk.reply = coming.topic, replies.in_their_language(text, heard.language)
         if coming.too_much:
             talk.asked_too_much = [*talk.asked_too_much, coming.too_much]

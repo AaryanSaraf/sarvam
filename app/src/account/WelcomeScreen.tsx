@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { attempt, useLoaded } from "../ledger";
+import { useLoaded } from "../ledger";
 import { useNav, useScreen, useStatusBar } from "../nav";
-import { changeMe, getHome } from "../server";
+import { attempt, changeMe, getHome } from "../server";
 import { changeSettings, useSettings } from "../settings";
 import { color } from "../tokens";
 import { MainButton, QuietButton } from "../ui/buttons";

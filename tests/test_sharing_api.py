@@ -274,7 +274,8 @@ def test_the_page_an_invite_opens(me):
     told(me, "Cab", 600_00, people=["Rahul", "<b>Priya</b>"])
     token = invite(me, friend=rows(me)["Rahul"]["id"])
     page = me.get(f"/i/{token}")
-    assert page.status_code == 200 and "₹200" in page.text and f'href="paisay://invite/{token}"' in page.text
+    assert page.status_code == 200 and "₹200" in page.text
+    assert f'href="/join/{token}"' in page.text and f'href="paisay://invite/{token}"' in page.text
     group = ok(me.post("/api/groups", json={"name": "<i>Flat</i>", "new": ["Tara"]}), 201)
     page = me.get(f"/i/{invite(me, group=group['id'])}").text
     assert "<i>Flat" not in page and "&lt;i&gt;Flat" in page and "Tara" not in page

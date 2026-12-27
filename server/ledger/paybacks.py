@@ -6,9 +6,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from server.days import today
 from server.ledger.balances import NO_GROUP
 from server.ledger.book import Book
-from server.ledger.days import today
 from server.models import Payment, User
 from server.splits.draft import ME
 

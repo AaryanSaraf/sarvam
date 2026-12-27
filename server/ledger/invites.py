@@ -233,7 +233,8 @@ def invite_page(token: str, db: Db) -> HTMLResponse:
         about = about if owed else "<p>You're all settled up.</p>"
     body = f"""<h1>{title}</h1>
 {about}
-<a class=button href="paisay://invite/{escape(token)}">Open in PaiSay</a>
+<a class=button href="/join/{escape(token)}">Join on this website</a>
+<a class="button quiet phone" href="paisay://invite/{escape(token)}">Open the Android app</a>
 <p class=small>You'll see every expense {by} has added with you in it, the older ones too.</p>
-<p class=small>If nothing opens, put PaiSay on your phone first. Then come back and tap this again.</p>"""
+<p class=small>The website and the app keep separate accounts for now, so pick the one you'll use.</p>"""
     return HTMLResponse(web_page(title, body), headers=HEADERS)

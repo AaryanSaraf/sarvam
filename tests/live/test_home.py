@@ -31,7 +31,7 @@ def test_nine_in_ten_told_expenses_come_out_right():
 
 def test_homes_mic_knows_what_it_is_told():
     cases = [(name, work, case) for name, (work, some) in home.ALL.items() for case in some]
-    results = scored(cases, lambda one: one[1](*one[2]), 0.35)
+    results = scored(cases, lambda one: one[1](*one[2]), 0.45)
     missed = 0
     for (name, _, case), got in zip(cases, results, strict=True):
         if got != case[1]:
@@ -70,6 +70,27 @@ def test_the_cab_on_the_canvas_is_told_put_right_and_saved(client, goa):  # noqa
     assert owes(client)["Karan"] == was["Karan"] + 157_50
     assert say(client, "undo that")["kind"] == "undone"
     assert owes(client) == was
+
+
+def test_settling_everything_goes_by_who_owes(client, goa):  # noqa: F811
+    was = owes(client)
+    assert was["Priya"] > 0
+    heard = say(client, "I settled everything with Priya")
+    assert (heard["kind"], heard["payback"]["amount"], heard["payback"]["to"]) == (
+        "payback",
+        was["Priya"],
+        None,
+    )
+    assert say(client, "yes")["kind"] == "saved" and owes(client).get("Priya", 0) == 0
+
+
+def test_a_saved_bill_says_when_it_heard_nothing_new(client):
+    split = say(client, "auto 90, maine diye, Rahul ke saath")["split"]
+    path = f"/api/splits/{split['id']}"
+    ok(client.post(f"{path}/save", json={"version": split["version"]}))
+    after = ok(client.post(f"{path}/say", json={"text": "I like this place"}))
+    assert (after["saved"], after["talk"]["changed"]) == ("yes", [])
+    assert after["talk"]["reply"] and "save" not in after["talk"]["reply"]
 
 
 def test_what_is_missing_gets_asked(client):

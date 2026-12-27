@@ -11,6 +11,7 @@ from sarvamai import AsyncSarvamAI, SarvamAI
 from sarvamai.core.api_error import ApiError
 
 from server.config import sarvam_key
+from server.sarvam import spending
 
 log = logging.getLogger("paisay.sarvam")
 
@@ -19,12 +20,26 @@ class SarvamProblem(Exception):
     """A Sarvam call didn't work. The message is written for the person using the app."""
 
 
+USED_UP = (
+    "PaiSay has used up today's voice and scanning. They're back tomorrow. "
+    "Until then, you can type a bill in and split it by hand."
+)
+
+
 def client() -> SarvamAI:
+    stop_when_used_up()
     return _client(_key())
 
 
 def async_client() -> AsyncSarvamAI:
+    """Whoever calls it asks `stop_when_used_up` first, because that waits for the database."""
     return AsyncSarvamAI(api_subscription_key=_key())
+
+
+def stop_when_used_up() -> None:
+    if spending.is_used_up():
+        log.warning("Today's Sarvam credit is used up")
+        raise SarvamProblem(USED_UP)
 
 
 def _key() -> str:

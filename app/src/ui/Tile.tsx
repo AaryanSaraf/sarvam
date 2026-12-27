@@ -18,19 +18,6 @@ const drawings: Record<Category, IconName> = {
   other: "indian-rupee",
 };
 
-export const categoryNames: Record<Category, string> = {
-  food: "Food",
-  groceries: "Groceries",
-  travel: "Travel",
-  bike: "Bike",
-  stay: "Stay",
-  fuel: "Fuel",
-  bills: "Bills",
-  shopping: "Shopping",
-  fun: "Going out",
-  other: "Other",
-};
-
 /** What the money went on. */
 export function Tile({ category, icon, size = 40 }: { category: Category; icon?: IconName; size?: number }) {
   const { behind, icon: tone } = tint[category];

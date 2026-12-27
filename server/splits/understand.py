@@ -20,7 +20,7 @@ from itertools import combinations
 from server.sarvam.chat import ask_json
 from server.sarvam.decide import decide
 from server.splits.changes import Changes
-from server.splits.confirm import IS_UNDO, ONLY_UNDO, amount_paid, confirm, who_left
+from server.splits.confirm import amount_paid, confirm, is_undo, who_left
 from server.splits.draft import ME, Draft, Item, Person
 from server.splits.hearing import Reply
 from server.splits.prompts import BILL, MONEY, PAYER, WHO, Job, Turn, conversation
@@ -45,12 +45,15 @@ _TOPICS = {
     "kuch' or 'everything else'? What's left of just one dish doesn't count.",
     "whole": "Does the speaker say how the whole bill is shared, like 'split it all equally', 'sab kuch "
     "barabar', 'we shared everything' or 'everything was mine', without naming dishes?",
+    "nobody_else": "Does speaker_said say that only certain people had a dish and nobody else did, like "
+    "'sirf Tara ne' or 'only I had it'? 'Only one naan' is about how many, not about who.",
+    "only_them": "Does speaker_said have a word like only, just, alone, sirf or keval in front of a person, "
+    "so that nobody else had that dish?",
     "refers_back": "Does speaker_said point back to something said earlier with a word like he, she, they, "
     "usne, unhone, that, same or wahi, instead of naming it?",
     "who_is_meant": "Would someone who only hears speaker_said, and knows the people and the bill, be left "
     "wondering who or which dish a word like he, she, they, usne, unhone, that or wahi means?",
     "pieces": "Does speaker_said use a word for a piece or a slice, like piece, slice, pees or tukda?",
-    "undo": ONLY_UNDO,
     "waiter_would_ask": "Would a careful waiter have to ask the speaker which dish or drink they mean?",
 }
 
@@ -73,12 +76,10 @@ class Understood:
 
 def understand(draft: Draft, turn: Turn, language: str) -> Understood:
     changes = Changes(draft)
-    topic, spoken = _route(draft, replace(turn, earlier=""))
-    # "Remove the discount" also sounds like taking something back, but it's about money
-    if (
-        topic["undo"] >= IS_UNDO
-        and max(topic["money"], topic["paid"], topic["payer"], topic["bill"]) < LIKELY
-    ):
+    with ThreadPoolExecutor(1) as pool:
+        undo = pool.submit(is_undo, turn.said)
+        topic, spoken = _route(draft, replace(turn, earlier=""))
+    if undo.result():
         return Understood(changes, spoken or language, "", undo=True)
     # Only when it's needed, because Sarvam-105B gets numbers wrong with more to read. "I had two and
     # those two had one each" points back too, but only within the sentence.
@@ -86,6 +87,8 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
         turn = replace(turn, earlier="")
     # It scores 0.88 or more with such a word, and 0.31 or less without
     turn = replace(turn, in_pieces=topic["pieces"] >= 0.6)
+    # Real ones score 0.62 or more
+    turn = replace(turn, only_them=(topic["nobody_else"] + topic["only_them"]) / 2 >= 0.6)
     if topic["bill"] >= UNLIKELY:
         changes.add_bill(_extract(BILL, draft, turn))
         confirm(changes.draft, draft, turn)
@@ -120,7 +123,7 @@ def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn
     rest, whole = topic["rest"] >= 0.7, topic["whole"] >= LIKELY
     ask_in = _ASK_IN.format(LANGUAGES[language])
     could_be = _fits_several(base, turn.said) if unclear else {}
-    hints = [_REST] * rest
+    hints = [_REST] * rest + [_WHOLE] * whole + [_ONLY] * turn.only_them
     if unclear:
         fits = [_FITS.format(word, _list(base, items)) for word, items in could_be.items()]
         hints += [_MAYBE_UNCLEAR, *fits, ask_in, *_said_in_full(base, turn.said)]
@@ -195,6 +198,8 @@ _REST = (
     "If they gave people everything else on the bill, that's everything_left, with no had for those items. "
     "Don't ask which items are left."
 )
+_WHOLE = "They're telling you how the whole bill is shared, so write had for every item on it."
+_ONLY = 'When only some people had a dish, that\'s had with just them and units "all", and no not_had for it.'
 _ASKING = "You're asking them this, so leave what it's about out of had, and repeat it as question: {}"
 
 
@@ -375,7 +380,8 @@ def _check(
     # But not when we're already asking how many they had
     tried, uncertain = {}, doubts.items - changes.in_question()
     for item in changes.draft.items:
-        if item.id in uncertain and heard[item.id] != was[item.id] and doubts.had_some[item.id]:
+        is_open = heard[item.id] != was[item.id] or turn.only_them
+        if item.id in uncertain and is_open and doubts.had_some[item.id]:
             item.had, item.pieces = _evenly(item, doubts.had_some[item.id]), {}
             if item.split != heard[item.id]:
                 tried[item.id] = item.split
@@ -487,7 +493,29 @@ def _judge(
         _put_back(draft, other, better)
         changes.forget(better)
         chance |= {f"{item_id} count": chance.pop(f"{item_id} swapped") for item_id in better}
-    return find_doubts(draft, before, chance, whole)
+    alone = _who_alone(draft, items, chance) if turn.only_them else {}
+    doubts = find_doubts(draft, before, chance, whole)
+    doubts.items |= alone.keys()
+    doubts.had_some |= alone
+    return doubts
+
+
+def _who_alone(draft: Draft, items: list[Item], chance: dict[str, float]) -> dict[str, list[str]]:
+    """For "only Tara had it", 105B often leaves the others on it, and Prism knows better who had some.
+    This gives who that is, for each dish where it went wrong."""
+    wrong = {}
+    for item in items:
+        likely = _likely(chance, item, draft)
+        if item.had == _evenly(item, likely):
+            # They had all of it, which Prism doubts when more people were noted before
+            chance.pop(f"{item.id} count", None)
+        elif item.had.keys() != {*likely} and _is_about(chance, item):
+            wrong[item.id] = likely
+    return wrong
+
+
+def _is_about(chance: dict[str, float], item: Item) -> bool:
+    return min(chance[item.id], chance.get(f"{item.id} named", 1)) >= LIKELY
 
 
 def _about_shares(draft: Draft, item: Item, old: Item) -> dict[str, str]:
@@ -611,11 +639,15 @@ def find_doubts(draft: Draft, before: Draft, chance: dict[str, float], whole: bo
             if invented or missed:
                 doubts.items.add(item.id)
         if item.id in doubts.items:
-            likely_ones = [who.id for who in draft.people if chance[f"{item.id} {who.id}"] >= LIKELY]
-            doubts.had_some[item.id] = likely_ones
+            doubts.had_some[item.id] = _likely(chance, item, draft)
         elif f"{item.id} swapped" in chance and chance[f"{item.id} swapped"] >= count - 0.1:
             doubts.each_or_between.add(item.id)
     return doubts
+
+
+def _likely(chance: dict[str, float], item: Item, draft: Draft) -> list[str]:
+    """Everyone Prism thinks had some of it."""
+    return [person.id for person in draft.people if chance[f"{item.id} {person.id}"] >= LIKELY]
 
 
 def _swap_each(changes: Changes, before: Draft, reply: Reply, items: set[str], rest: bool) -> Draft:

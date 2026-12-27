@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { ledgerChanged } from "@shared/ledger";
 
 import { useInvite } from "../invite";
-import { attempt, ledgerChanged } from "../ledger";
-import { changeGroup, type Friend, type GroupPage, makeGroup, removeGroup } from "../server";
+import { attempt, changeGroup, type Cover, type Friend, type GroupPage, makeGroup, removeGroup } from "../server";
 import { color } from "../tokens";
 import { QuietButton } from "../ui/buttons";
 import { AddName, Choice, Field, Pill, Remove } from "../ui/forms";
-import type { Cover } from "../ui/Khata";
 import { Sheet } from "../ui/Sheet";
 import { Words } from "../ui/Words";
 

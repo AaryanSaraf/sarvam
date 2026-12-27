@@ -27,6 +27,15 @@ class User(Base):
     talk: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
+class Spending(Base):
+    """What Sarvam cost on one day, across everyone. In millionths of a rupee."""
+
+    __tablename__ = "spending"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    amount: Mapped[int] = mapped_column(BigInteger)
+
+
 class Split(Base):
     """One bill being split with Instant Split. It belongs to a guest and to no group."""
 

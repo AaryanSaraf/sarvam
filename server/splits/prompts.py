@@ -34,6 +34,7 @@ rename: a list of from and to, when a person's name is wrong.
 left: names of people who weren't there after all.
 question: one short, friendly question in their language and script, when a word they used fits several items or you can't tell who they mean. Leave that part out of had instead of guessing. Don't ask about things they haven't got to yet.
 
+"Only Neha had it" is had for just Neha with "all", never not_had for the others. not_had is only for people they name as not having it.
 Several people sharing is one entry, never "each": "all" for everything on that line, "1" for one of them. When someone joins a dish others shared, list all of them again with "all".
 Ignore prices, discounts and who paid. Someone else notes those."""
 
@@ -79,6 +80,8 @@ class Turn:
     """What they said before that, only for when this points back to it: "he had the naan too"."""
     in_pieces: bool = False
     """They counted pieces or slices, not what the bill counts."""
+    only_them: bool = False
+    """They said that nobody else had a dish: "only Tara had the coke"."""
 
     def state(self) -> dict:
         """For Prism, to go with whatever else a question is about."""
@@ -287,6 +290,17 @@ WHO = Job(
             i2="Neha 1/2, Me 1/2",
             i3="Neha 3",
             i4="Vikram 1",
+        ),
+        *_example(
+            "fries sirf Neha ke the",
+            {"had": [{"item": "i4", "people": ["Neha"], "units": "all"}]},
+            asked="Who paid the ₹788?",
+            people="Me, Neha, Vikram",
+            i1="Neha 1, Vikram 1",
+            i2="Me 1",
+            i3="Neha 1, Me 1, Vikram 1",
+            i4="Me 1/3, Neha 1/3, Vikram 1/3",
+            i5="Vikram 1",
         ),
         *_example(
             "everything else was Neha's",

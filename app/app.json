@@ -5,6 +5,7 @@
     "scheme": "paisay",
     "version": "1.0.0",
     "platforms": ["android"],
+    "experiments": { "tsconfigPaths": false },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

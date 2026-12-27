@@ -1,6 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 
-import { changeSplit, type Draft, getSplit, inWords, keepSplit, type Preview, previewSplit, Problem, saySplit, type Sums, undoSplit, type View } from "../server";
+import { mentioned } from "./mentions.ts";
+import {
+  changeSplit,
+  type Draft,
+  type Friend,
+  getAlike,
+  getSplit,
+  inWords,
+  keepSplit,
+  type Preview,
+  previewSplit,
+  Problem,
+  saySplit,
+  type Sums,
+  undoSplit,
+  type View,
+} from "./server.ts";
+import type { Reply, Talking } from "./useTalk.ts";
 
 export type Split = ReturnType<typeof useSplit>;
 
@@ -106,4 +123,51 @@ export function useSplit(id: string, first?: View) {
       return { answer, problem };
     },
   };
+}
+
+/** What we said last, or would ask now. */
+export function lastReply({ draft, sums, talk, next, saved }: View): Reply & { canSave: boolean } {
+  const topic = talk.reply ? talk.topic : next.topic;
+  const owed = !!draft.paid_by && sums.people.some((person) => person.amount && person.id !== draft.paid_by);
+  const canSave = topic === "done" && owed && saved !== "yes";
+  // Unless they've just said something that changed nothing, which they need to know
+  const isMissed = talk.heard && talk.topic !== "saved" && !talk.changed.length;
+  const text = saved === "yes" && !isMissed ? "This one’s saved. Say it if something should change." : talk.reply || next.text;
+  return { text, asks: topic !== "saved" && (topic !== "done" || canSave), offers: canSave, canSave };
+}
+
+/** Friends that the new people on it could be, by their id. Asked for again when somebody new turns up. */
+export function useAlike({ id, draft, knows }: View): Record<string, Friend[]> {
+  const [alike, setAlike] = useState<Record<string, Friend[]>>({});
+  const newcomers = draft.people.filter((person) => knows[person.id] === "new").map((person) => `${person.id} ${person.name}`);
+  const who = newcomers.join();
+  useEffect(() => {
+    setAlike({});
+    if (!who) return;
+    let isGone = false;
+    // It's only a hint, so without an answer there just isn't one
+    getAlike(id).then((found) => !isGone && setAlike(found), () => undefined);
+    return () => {
+      isGone = true;
+    };
+  }, [id, who]);
+  return alike;
+}
+
+/** The ids to point out: what's being said now, what's being asked about, or what just changed. */
+export function useMarked(view: View, { preview }: Split, { phase, words }: Pick<Talking, "phase" | "words">) {
+  const { draft } = preview ?? view;
+  // An open microphone that nobody has answered yet leaves everything as it was
+  const isTalking = (phase === "listening" && words.now !== "") || phase === "finishing" || phase === "thinking";
+  // Before anyone has said anything, asking on every line is only noise
+  const hasBegun = view.draft.items.some((item) => Object.keys(item.had).length);
+  const asking = hasBegun && view.talk.topic !== "unclear" ? view.next.about : [];
+  const named = isTalking ? mentioned(words.now, draft.items) : [];
+  // The clean words after a pause can be in another script, so the last dishes stay lit until the split is back
+  const lastNamed = useRef<{ dishes: string[]; preview?: Preview }>({ dishes: [] });
+  if (!isTalking) lastNamed.current = { dishes: [] };
+  else if (named.length) lastNamed.current = { dishes: named, preview };
+  const heard = lastNamed.current.preview === preview ? lastNamed.current.dishes : [];
+  const marked = isTalking ? (heard.length ? heard : (preview?.changed ?? [])) : asking.length ? asking : view.talk.changed;
+  return { marked, isTalking, isAsking: !isTalking && asking.length > 0 };
 }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Problem } from "./api";
+import { Problem } from "@shared/server";
 
 /** The camera inside the page. It opens when asked, or by itself once it's been allowed before. */
-export function useCamera(wanted: boolean) {
+export function useCamera() {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream>(undefined);
   const gone = useRef(false);
@@ -44,15 +44,14 @@ export function useCamera(wanted: boolean) {
   latest.current = open;
   useEffect(() => {
     gone.current = false;
-    if (wanted)
-      navigator.permissions
-        ?.query({ name: "camera" as PermissionName })
-        .then((camera) => camera.state === "granted" && !gone.current && latest.current(), () => undefined);
+    navigator.permissions
+      ?.query({ name: "camera" as PermissionName })
+      .then((camera) => camera.state === "granted" && !gone.current && latest.current(), () => undefined);
     return () => {
       gone.current = true;
       for (const track of stream.current?.getTracks() ?? []) track.stop();
     };
-  }, [wanted]);
+  }, []);
 
   return { video, isOpen, open, take };
 }

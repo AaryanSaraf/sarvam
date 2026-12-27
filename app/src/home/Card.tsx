@@ -1,7 +1,8 @@
 import { ScrollView, useWindowDimensions, View } from "react-native";
+import { afterPaying } from "@shared/edits";
+import { rupees } from "@shared/money";
 
 import { whoAmI } from "../ledger";
-import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import type { Friend, HomeReply } from "../server";
 import { themed } from "../theme";
@@ -13,9 +14,6 @@ import { Khata } from "../ui/Khata";
 import { Rise } from "../ui/moves";
 import { Amount, fitted, Words } from "../ui/Words";
 import { AnswerView } from "./AnswerView";
-
-/** Whether there's something to look at, not only words. */
-export const hasCard = ({ answer, payback, group }: HomeReply) => !!(answer || payback || group);
 
 /** What Home's microphone brought back, over the screen they asked from. */
 export function Card({ reply, known, onClose }: { reply: HomeReply; known: Someone[]; onClose: () => void }) {
@@ -44,7 +42,6 @@ export function Card({ reply, known, onClose }: { reply: HomeReply; known: Someo
 function Payback({ payback: { by, to, amount, left, group } }: { payback: NonNullable<HomeReply["payback"]> }) {
   const { width } = useWindowDimensions();
   const text = rupees(amount);
-  const after = left === 0 ? "That clears everything" : left > 0 ? `${rupees(left)} is left after this` : `${rupees(-left)} more than was owed`;
   return (
     <View style={styles.card}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -64,7 +61,7 @@ function Payback({ payback: { by, to, amount, left, group } }: { payback: NonNul
       <Amount wide size={fitted(text, width - 80, 68)} style={{ marginTop: 14, marginBottom: 6 }}>
         {text}
       </Amount>
-      <Words tone={color.muted}>{after}</Words>
+      <Words tone={color.muted}>{afterPaying(left)}</Words>
     </View>
   );
 }

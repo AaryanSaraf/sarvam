@@ -64,6 +64,14 @@ KINDS = [
     ("Raul and I had lunch for 500, I paid", "expense"),
     ("dinner 1200, Rahul ne diya", "expense"),
     ("maine Rahul ko 200 udhaar diye", "payback"),
+    # Between friends, for something: still not a new expense
+    ("maine Priya ko movie ke 350 de diye", "payback"),
+    ("gave Rahul 200 for the cab", "payback"),
+    ("ராகுலுக்கு cab காசு 200 குடுத்துட்டேன்", "payback"),
+    ("Rahul ne mujhe hotel ke 2250 de diye", "payback"),
+    ("maine Tara ke liye 150 ka recharge kiya", "expense"),
+    ("Priya ko lunch karaya 400 ka", "expense"),
+    ("Karan ko birthday gift 900 ka", "expense"),
     ("tell me a joke", "other"),
     ("वापस पहले जैसा कर दो", "undo"),
     # Not used to choose the questions or the limits, to see that those hold for other sentences too
@@ -151,6 +159,7 @@ PAYBACKS = [
     ("Rahul ने पूरे पैसे दे दिए", Payback("Rahul", ME, None, True)),
     ("Karan paid me back 1380", Payback("Karan", ME, 1380_00)),
     ("maine Tara ko 150 de diye", Payback(ME, "Tara", 150_00)),
+    ("मैंने Tara को wifi के 150 दे दिए", Payback(ME, "Tara", 150_00)),
     ("Priya ne Karan ko 200 diye Goa ke", Payback("Priya", "Karan", 200_00, group="Goa")),
     ("ராகுல் 500 ரூபாய் திருப்பி குடுத்துட்டான்", Payback("Rahul", ME, 500_00)),
     ("Rahul ne 1000 diye, baaki baad mein dega", Payback("Rahul", ME, 1000_00)),
@@ -160,6 +169,7 @@ PAYBACKS = [
     ("I gave Tara the wifi money, 150", Payback(ME, "Tara", 150_00)),
     ("Priya se paise mil gaye", Payback("Priya", ME, None, True)),  # it says how much that is, and asks
     ("nahi, 2000 diye the", Payback("Rahul", ME, 2000_00), PAID_ALL, RAHUL_PAID),
+    ("I settled everything with Priya", Payback(ME, "Priya", None, True, either_way=True)),
     ("poore", Payback("Rahul", ME, None, True), "How much did Rahul give you, all ₹2,500 or a part of it?", Payback("Rahul", ME)),
     ("1200", Payback("Rahul", ME, 1200_00), "How much did Rahul give you, all ₹2,500 or a part of it?", Payback("Rahul", ME)),
 ]  # fmt: skip

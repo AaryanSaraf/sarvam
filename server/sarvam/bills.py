@@ -3,7 +3,7 @@
 import json
 import time
 
-from server.sarvam import PATIENT, SarvamProblem, client, explained
+from server.sarvam import PATIENT, SarvamProblem, client, explained, spending
 
 _MONEY = {"type": "number"}
 SCHEMA = {
@@ -73,15 +73,16 @@ def read_bill(file: bytes, content_type: str) -> dict:
             request_options=PATIENT | {"timeout_in_seconds": 60},
         ).job_id
         give_up = time.monotonic() + LONGEST_WAIT
-        while (status := api.get_status(job_id=job).status.lower()) not in (
+        while (now := api.get_status(job_id=job)).status.lower() not in (
             "completed",
             "partially_completed",
         ):
-            if status in ("failed", "rejected"):
+            if now.status.lower() in ("failed", "rejected"):
                 raise SarvamProblem(NOT_READ)
             if time.monotonic() > give_up:
                 raise SarvamProblem("Reading the bill took too long. Try again.")
             time.sleep(1)
+        spending.add((now.usage and now.usage.pages_processed or 1) * spending.BILL_PAGE)
         result = api.get_results(job_id=job, request_options=PATIENT).result
     if hasattr(result, "model_dump"):
         result = result.model_dump()

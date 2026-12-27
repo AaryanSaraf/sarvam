@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
+import { onDay } from "@shared/days";
+import { rupees } from "@shared/money";
+import { called } from "@shared/names";
 
-import { onDay } from "../days";
-import { rupees } from "../money";
-import { called } from "../names";
 import type { Draft, Sums } from "../server";
 import { themed } from "../theme";
 import { color, shadow } from "../tokens";

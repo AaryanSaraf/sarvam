@@ -1,21 +1,15 @@
 import { type ReactNode, useId } from "react";
-import { called } from "../split/names";
+import { called } from "@shared/names";
+import type { FaceName } from "@shared/server";
 
-export type FaceName = "crop" | "beard" | "long" | "curls" | "bun";
-type Someone = { id: string; name: string; face?: FaceName | null };
+export type Someone = { id: string; name: string; face?: FaceName | null; colour?: number | null };
 
 const COLOURS = 8;
-
-/** Their colour goes with their place at the table, so it's the same everywhere on the bill. */
-function colour(id: string): number {
-  const seat = id === "me" ? 1 : Number(id.slice(1)) || 2;
-  return ((seat - 1) % COLOURS) + 1;
-}
 
 /** A person, as the portrait picked for them or their initial. Their name has to be nearby. */
 export function Face({ person, className = "size-10" }: { person: Someone; className?: string }) {
   const clip = useId();
-  const own = colour(person.id);
+  const own = (((person.colour ?? (person.id === "me" ? 1 : 2)) - 1) % COLOURS) + 1;
   const deep = `var(--friend-${own}-deep)`;
   return (
     <svg viewBox="0 0 64 64" className={`block shrink-0 ${className}`} aria-hidden="true">
@@ -151,10 +145,34 @@ const portraits: Record<FaceName, (clothes: string) => ReactNode> = {
   ),
 };
 
-export const faceNames: Record<FaceName, string> = {
-  crop: "Short hair",
-  beard: "Beard",
-  long: "Long hair",
-  curls: "Curls and glasses",
-  bun: "Hair in a bun",
-};
+/** The first few of them, overlapping, and how many more there are. `ring` is what's behind them. */
+export function Faces({
+  people,
+  most = 4,
+  className = "size-7.5",
+  ring = "ring-sheet",
+  after = 0,
+}: {
+  people: Someone[];
+  most?: number;
+  className?: string;
+  ring?: string;
+  /** Milliseconds until the first one lands. */
+  after?: number;
+}) {
+  const shown = people.length > most ? people.slice(0, most - 1) : people;
+  return (
+    <span className="flex shrink-0" aria-hidden="true">
+      {shown.map((person, i) => (
+        <span key={person.id} className={`animate-land rounded-full ring-2 ${ring} ${i ? "-ml-2" : ""}`} style={{ animationDelay: `${after + i * 60}ms` }}>
+          <Face person={person} className={className} />
+        </span>
+      ))}
+      {people.length > shown.length && (
+        <span className={`z-1 -ml-2 flex items-center justify-center rounded-full bg-raised pt-0.5 text-sm font-bold text-text ring-2 ${ring} ${className}`}>
+          +{people.length - shown.length}
+        </span>
+      )}
+    </span>
+  );
+}

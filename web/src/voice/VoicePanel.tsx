@@ -1,37 +1,77 @@
-import { Keyboard, Mic, SendHorizontal, Square, Volume2, VolumeX, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { quietButton, RoundButton } from "../components/buttons";
-import { Coin } from "../components/Coin";
-import type { View } from "./api";
-import type { Split } from "./useSplit";
-import type { Talking } from "./useTalk";
-import { VoiceEdge } from "./VoiceEdge";
+import { Keyboard, Mic, Volume2, VolumeX, X } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { Talking } from "@shared/useTalk";
+
+import { mainButton, QuietButton, RoundButton } from "../ui/buttons";
+import { Coin } from "../ui/Coin";
+import type { Someone } from "../ui/Face";
+import { useIsBeside, useIsWide } from "../ui/useMedia";
+import { Edge } from "./Edge";
+import { Heard } from "./Heard";
+import { TypeIt } from "./TypeIt";
 
 type Props = {
-  view: View;
-  split: Split;
   talk: Talking;
-  /** Something to do besides talking, on PaiSay's side of the panel. It keeps the panel black. */
-  action?: ReactNode;
-  /** A smaller thing to do while nobody is talking. */
+  /** What PaiSay said last, or would ask now. Empty when there's nothing to say yet. */
+  text: string;
+  language?: string;
+  /** Smaller, under that. */
   aside?: ReactNode;
+  /** What they could say, for when there's nothing else on the panel. */
+  examples: string[];
+  /** An example inside the box for typing. */
+  example: string;
+  /** What to do about what PaiSay said, like saving it. */
+  action?: { label: string; onClick: () => void; busy?: boolean };
+  known: Someone[];
+  /** What goes next to the microphone, on paper or on black. */
+  left?: (look: "paper" | "voice") => ReactNode;
+  /** Bigger letters, for a page with nothing else to look at while they talk. */
+  big?: boolean;
 };
 
-/** Where you say what happened and hear what we make of it. Its colour shows whose turn it is:
- * yellow is you, black is PaiSay, and a flat line means nobody is talking. */
+type Turn = "you" | "paisay" | "nobody";
+type Part = Props & {
+  turn: Turn;
+  /** The microphone opened by itself, and they could still tap the button instead. */
+  isWaiting: boolean;
+  isTyping: boolean;
+  setTyping: (typing: boolean) => void;
+  send: (text: string) => void;
+};
+
+/** Whose turn it is: a flat line when nobody's talking, yellow when they are, black when PaiSay is.
+ * Under the page on a phone, and down its right side where there's room. */
 export function VoicePanel(props: Props) {
-  const { view, talk } = props;
-  const [typing, setTyping] = useState(false);
+  const { talk, action, text, language } = props;
+  const { phase, asked, words, problem } = talk;
+  const [isTyping, setTyping] = useState(false);
+  const isWide = useIsWide();
   const panel = useKeptFocus();
 
+  const isOpen = phase === "starting" || phase === "listening" || phase === "finishing";
+  // The question and its button stay until the first word, so there's still something to tap
+  const isWaiting = isOpen && !!asked?.offers && !!action && !words.now && phase !== "finishing";
+  const isPaiSays = isWaiting || phase === "thinking" || phase === "speaking" || (!!action && !isTyping && !problem);
+  const turn: Turn = isOpen && !isWaiting ? "you" : isPaiSays ? "paisay" : "nobody";
+
   // What's said out loud isn't read out as well: the microphone may be open by then
-  const said = talk.phase === "thinking" ? "Working it out…" : talk.phase === "idle" && talk.isSilent ? view.talk.reply : "";
+  const wasSpoken = useRef(false);
+  if (phase === "thinking") wasSpoken.current = false;
+  if (phase === "speaking") wasSpoken.current = true;
+  const readOut = phase === "thinking" ? "Working it out…" : phase === "idle" && !wasSpoken.current && !problem ? text : "";
+
+  function send(text: string) {
+    setTyping(false);
+    talk.submit(text);
+  }
+  const part = { ...props, turn, isWaiting, isTyping, setTyping, send };
   return (
     <div ref={panel} className="contents">
-      <p role="status" lang={talk.phase === "idle" ? spoken(view) : "en-IN"} className="sr-only">
-        {said}
+      <p role="status" lang={language} className="sr-only">
+        {readOut}
       </p>
-      <Turn {...props} typing={typing} setTyping={setTyping} />
+      {isWide ? <Column {...part} /> : <Bar {...part} />}
     </div>
   );
 }
@@ -55,242 +95,239 @@ function useKeptFocus() {
   return panel;
 }
 
-function Turn({ view, split, talk, action, aside, typing, setTyping }: Props & { typing: boolean; setTyping: (typing: boolean) => void }) {
-  const { phase } = talk;
-  const problem = talk.problem || split.problem;
+const looks: Record<Turn, string> = {
+  you: "bg-brand text-on-brand [--focus:var(--on-brand)]",
+  paisay: "bg-voice text-on-voice [--focus:var(--brand)]",
+  nobody: "bg-background",
+};
+const LISTENING = "I’m listening…";
 
-  if (phase === "starting" || phase === "listening" || phase === "finishing") return <You talk={talk} />;
-  if (phase === "thinking" || phase === "speaking" || (action && !typing && !problem))
-    return <PaiSay view={view} talk={talk} action={action} />;
-
+/** On a computer. The microphone, the button and the box for typing stay where they are, whoever's turn it is. */
+function Column(props: Part) {
+  const { talk, turn, action, isWaiting, left, example, known, big, send } = props;
+  const { phase, words, asked, unsent } = talk;
+  const [filled, setFilled] = useState({ text: "", times: 0 });
+  const isThinking = phase === "thinking";
+  const look = turn === "paisay" ? "voice" : "paper";
   return (
-    <Panel className="bg-background pt-4">
-      <Line mood="quiet" text={problem || view.talk.reply || view.next.text} language={problem ? "en-IN" : spoken(view)} alert={!!problem}>
-        {talk.unsent && !typing && (
-          <button type="button" onClick={() => talk.submit(talk.unsent)} className={`${quietButton} mt-3`}>
-            Send it again
-          </button>
-        )}
-        {!problem && <Aside view={view} />}
-        {!problem && aside}
-      </Line>
-      {typing ? (
-        <TypeIt onSend={talk.submit} onClose={() => setTyping(false)} start={talk.unsent} />
+    <section aria-label="Talk to PaiSay" className={`relative z-10 flex w-80 flex-none flex-col px-7 pt-8 pb-7 xl:w-96 xl:px-9 ${looks[turn]}`}>
+      {turn === "nobody" ? (
+        <span className="absolute inset-y-0 left-0 w-0.5 bg-text" aria-hidden="true" />
       ) : (
-        <div className="relative -mx-6 mt-4 flex items-center justify-center gap-[min(2.25rem,9vw)] px-6">
-          <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-text" aria-hidden="true" />
-          <Mute talk={talk} look="paper" />
-          <MicButton onClick={talk.start} className="size-[min(4.75rem,24vw)] bg-brand text-on-brand" />
-          <RoundButton label="Type instead" icon={Keyboard} size="large" className="relative" onClick={() => setTyping(true)} />
-        </div>
+        <Edge side="left" level={talk.level} whose={turn} moving={phase === "listening" || phase === "speaking"} />
       )}
-    </Panel>
-  );
-}
-
-function Panel({ className, children }: { className: string; children: ReactNode }) {
-  return (
-    <section
-      aria-label="Talk to PaiSay"
-      className={`relative z-10 flex-none px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sideways:flex sideways:w-88 sideways:flex-col sideways:justify-end ${className}`}
-    >
-      {children}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {turn === "you" ? (
+          <Heard
+            {...words}
+            known={known}
+            instead={asked?.text || (phase === "starting" ? "Opening the microphone…" : LISTENING)}
+            className={letters(words.before + words.now, big)}
+          />
+        ) : (
+          <Words {...props} onExample={(text) => setFilled({ text, times: filled.times + 1 })} />
+        )}
+      </div>
+      {turn === "paisay" && action && !isThinking && (
+        <button type="button" onClick={action.onClick} disabled={action.busy} className={`${mainButton} mt-6`}>
+          {action.label}
+        </button>
+      )}
+      <div className="my-7 flex items-center justify-center gap-6">
+        {turn === "you" ? (
+          <>
+            <span className="size-14" />
+            <Done talk={talk} className="size-22" />
+            <RoundButton label="Cancel" icon={X} look="clear" size="large" onClick={talk.cancel} />
+          </>
+        ) : (
+          <>
+            {left?.(look) ?? <span className="size-14" />}
+            <MicButton talk={talk} isWaiting={isWaiting} className="size-22 bg-brand text-on-brand" />
+            <Mute talk={talk} look={look} size="large" />
+          </>
+        )}
+      </div>
+      {turn === "you" ? (
+        <p role="status" className="flex h-13 items-center justify-center text-center text-on-brand-muted">
+          {phase === "finishing" ? "Getting the last words…" : "Stops when you pause"}
+        </p>
+      ) : (
+        <TypeIt key={filled.times} start={unsent || filled.text} example={example} onSend={send} disabled={isThinking} isOnBlack={turn === "paisay"} />
+      )}
     </section>
   );
 }
 
-/** Long sentences get smaller letters, so the bill stays in view. */
-const size = (text: string) => (text.length > 55 ? "text-[1.25rem]/7" : "text-[1.5625rem]/8.25");
-const spoken = (view: View) => (view.talk.reply ? view.talk.language : "en-IN");
-
-function You({ talk }: { talk: Talking }) {
-  const { before, now } = talk.words;
-  const box = useRef<HTMLParagraphElement>(null);
-  // Every new word moves it down
-  useEffect(() => {
-    box.current?.scrollTo({ top: box.current.scrollHeight });
-  }, [before, now]);
-
-  return (
-    <Panel className="bg-brand pt-0.5 text-on-brand [--focus:var(--on-brand)]">
-      <VoiceEdge sound={talk.sound} whose="you" />
-      <p
-        ref={box}
-        className={`mb-4 max-h-33 min-h-8.25 overflow-y-auto font-semibold tracking-tight ${size(before + now)}`}
-        aria-live="off"
-      >
-        {before && <span className="text-on-brand-muted">{before} </span>}
-        {now || (!before && <span className="text-on-brand-muted">{talk.phase === "starting" ? "Opening the microphone…" : "I’m listening…"}</span>)}
-      </p>
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          data-main
-          onClick={talk.finish}
-          disabled={talk.phase !== "listening"}
-          aria-label="Done talking"
-          title="Done talking"
-          className="flex size-17 shrink-0 items-center justify-center rounded-full bg-voice text-brand transition-transform duration-200 ease-(--ease-settle) active:scale-95 disabled:opacity-60"
-        >
-          <Square className="size-6 fill-current" aria-hidden="true" />
-        </button>
-        <p role="status" className="flex-1 text-on-brand-muted">
-          {talk.phase === "finishing" ? "Getting the last words…" : "Stops when you pause"}
-        </p>
-        <RoundButton label="Cancel" icon={X} look="clear" size="medium" onClick={talk.cancel} />
-      </div>
-    </Panel>
-  );
-}
-
-function PaiSay({ view, talk, action }: { view: View; talk: Talking; action?: ReactNode }) {
-  const { phase } = talk;
+/** On a phone, and next to the page when the phone is on its side. */
+function Bar(props: Part) {
+  const { talk, turn, action, isWaiting, isTyping, setTyping, send, left, example, examples, known, big, text } = props;
+  const { phase, words, asked, problem } = talk;
+  const side = useIsBeside() ? "left" : "top";
   const isThinking = phase === "thinking";
-  const text = isThinking ? "Working it out…" : view.talk.reply || view.next.text;
-
+  const [hint] = examples;
   return (
-    <Panel className="bg-voice pt-0.5 text-on-voice">
-      <VoiceEdge sound={talk.sound} whose="paisay" />
-      <Line mood={isThinking ? "thinking" : phase === "speaking" ? "talking" : "quiet"} text={text} language={isThinking ? "en-IN" : spoken(view)}>
-        {isThinking && <p className="mt-1 line-clamp-2 text-on-voice-muted">“{talk.words.now}”</p>}
-      </Line>
-      <div className="mt-5 flex items-center gap-3">
-        {action && !isThinking ? (
-          <>
-            <div className="flex-1">{action}</div>
-            <MicButton onClick={talk.start} className="size-17 bg-voice-raised text-on-voice" />
-          </>
-        ) : (
-          <>
-            <MicButton onClick={talk.start} disabled={isThinking} className="size-17 bg-brand text-on-brand" />
-            <p className="flex-1 pl-1 text-pretty text-on-voice-muted">
-              {phase === "speaking" && view.talk.topic !== "done" && "Just answer. The mic opens when I finish."}
+    <section
+      aria-label="Talk to PaiSay"
+      className={`relative z-10 flex-none px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] beside:flex beside:w-88 beside:flex-col beside:justify-end ${turn === "nobody" ? "pt-4" : "pt-0.5"} ${looks[turn]}`}
+    >
+      {turn !== "nobody" && <Edge side={side} level={talk.level} whose={turn} moving={phase === "listening" || phase === "speaking"} />}
+
+      {turn === "you" && (
+        <>
+          <Heard
+            {...words}
+            known={known}
+            instead={asked?.text || (phase === "starting" ? "Opening the microphone…" : LISTENING)}
+            className={`${big ? "max-h-63" : "max-h-33"} ${letters(words.before + words.now, big)}`}
+          />
+          <div className="mt-4.5 flex items-center gap-4">
+            <Done talk={talk} className="size-17" />
+            <p role="status" className="flex-1 text-on-brand-muted">
+              {phase === "finishing" ? "Getting the last words…" : "Stops when you pause"}
             </p>
-            <Mute talk={talk} look="voice" />
-          </>
-        )}
-      </div>
-    </Panel>
+            <RoundButton label="Cancel" icon={X} look="clear" size="medium" onClick={talk.cancel} />
+          </div>
+        </>
+      )}
+
+      {turn === "paisay" && (
+        <>
+          <Words {...props} />
+          <div className="mt-5 flex items-center gap-3">
+            {action && !isThinking ? (
+              <>
+                <button type="button" onClick={action.onClick} disabled={action.busy} className={`${mainButton} min-h-17 flex-1`}>
+                  {action.label}
+                </button>
+                <RoundButton label="Type instead" icon={Keyboard} look="voice" size="medium" onClick={() => (talk.cancel(), setTyping(true))} />
+                <MicButton talk={talk} isWaiting={isWaiting} className={`size-17 ${isWaiting ? "bg-brand text-on-brand" : "bg-voice-raised text-on-voice"}`} />
+              </>
+            ) : (
+              <>
+                <MicButton talk={talk} className="size-17 bg-brand text-on-brand" />
+                <p className="flex-1 pl-1 text-pretty text-on-voice-muted">{phase === "speaking" && "Just answer. The mic opens when I finish."}</p>
+                <Mute talk={talk} look="voice" size="medium" />
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {turn === "nobody" && (
+        <>
+          {problem || text ? <Words {...props} /> : hint && !isTyping && <p className="text-center text-balance text-muted">Try “{hint}”</p>}
+          <div className="mt-4">
+            {isTyping ? (
+              <TypeIt start={talk.unsent} example={example} onSend={send} onClose={() => setTyping(false)} />
+            ) : (
+              <div className="relative -mx-6 flex items-center justify-center gap-[min(2.25rem,9vw)] px-6">
+                <span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-text" aria-hidden="true" />
+                {left?.("paper") ?? <Mute talk={talk} look="paper" size="large" />}
+                <MicButton talk={talk} className="size-[min(4.75rem,24vw)] bg-brand text-on-brand" />
+                <RoundButton label="Type instead" icon={Keyboard} size="large" onClick={() => setTyping(true)} />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
-function Line({
-  mood,
-  text,
-  language,
-  alert,
-  children,
-}: {
-  mood: "quiet" | "talking" | "thinking";
-  text: string;
-  language: string;
-  alert?: boolean;
-  children?: ReactNode;
-}) {
+/** Long sentences get smaller letters, so what's above stays in view. */
+function letters(text: string, big?: boolean): string {
+  if (big && text.length <= 70) return "text-[1.875rem]/10.5";
+  return text.length > (big ? 140 : 55) ? "text-[1.25rem]/7" : "text-[1.5625rem]/8.25";
+}
+
+/** PaiSay's words, next to its face. On a computer with nothing said yet, things to try. */
+function Words({ talk, turn, text, language, aside, examples, onExample }: Part & { onExample?: (example: string) => void }) {
+  const { phase, problem, unsent, words } = talk;
+  const isThinking = phase === "thinking";
+  const said = isThinking ? "Working it out…" : problem || text;
+  if (!said)
+    return (
+      <>
+        <h2 className="text-[1.5625rem]/8.25 font-bold tracking-tight text-balance">Say what you spent, in any Indian language</h2>
+        <ul className="mt-5 space-y-2.5">
+          {examples.map((example) => (
+            <li key={example}>
+              <button type="button" onClick={() => onExample?.(example)} title="Put this in the box below" className="rounded-2xl rounded-bl-md bg-raised px-4 py-2.5 text-left hover:bg-line">
+                {example}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
   return (
-    <div className="flex items-start gap-3.5">
-      <Coin mood={mood} />
-      <div className="min-w-0 flex-1">
+    <div className="flex min-h-0 items-start gap-3.5">
+      <Coin mood={isThinking ? "thinking" : phase === "speaking" ? "talking" : "quiet"} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch">
         <p
-          role={alert ? "alert" : undefined}
-          lang={language}
-          className={`max-h-[min(10.5rem,27dvh)] overflow-y-auto pt-1 font-semibold tracking-tight text-balance ${size(text)}`}
+          role={problem && !isThinking ? "alert" : undefined}
+          lang={problem || isThinking ? undefined : language}
+          className={`max-h-[min(10.5rem,27dvh)] overflow-y-auto font-semibold tracking-tight wide:max-h-none ${letters(said)} ${said.length > 55 ? "pt-1.5" : "pt-1"}`}
         >
-          {text}
+          {said}
         </p>
-        {children}
+        {isThinking && words.now && <p className="mt-1 line-clamp-2 text-on-voice-muted wide:line-clamp-6">“{words.now}”</p>}
+        {problem && !isThinking && unsent && (
+          <p className="mt-3">
+            <QuietButton onClick={() => talk.submit(unsent)}>Send it again</QuietButton>
+          </p>
+        )}
+        {turn === "nobody" && !problem && aside}
       </div>
     </div>
   );
 }
 
-/** An example of what to say, or what we heard last. */
-function Aside({ view }: { view: View }) {
-  const { heard, reply } = view.talk;
-  if (reply && heard) return <p className="mt-0.5 truncate text-muted">You said “{heard}”</p>;
-  if (view.next.topic !== "start") return null;
-  const [first, second] = view.draft.items.map((item) => item.name);
+function MicButton({ talk, isWaiting, className }: { talk: Talking; isWaiting?: boolean; className: string }) {
+  const label = isWaiting ? "Stop listening" : "Talk";
   return (
-    <p className="mt-0.5 text-balance text-muted">
-      “{first ?? "Paneer"} सबने share किया{second && `, ${second} Rahul का था`}”
-    </p>
+    <span className="relative shrink-0 rounded-full">
+      {isWaiting && <span className="absolute inset-0 animate-ring rounded-full bg-brand" aria-hidden="true" />}
+      <button
+        type="button"
+        data-main
+        onClick={isWaiting ? talk.cancel : talk.start}
+        disabled={talk.phase === "thinking"}
+        aria-label={label}
+        title={label}
+        className={`relative flex items-center justify-center rounded-full transition-[scale,filter] duration-200 ease-(--ease-settle) hover:brightness-105 active:scale-95 disabled:opacity-40 ${className}`}
+      >
+        <Mic className="size-[40%]" aria-hidden="true" />
+      </button>
+    </span>
   );
 }
 
-function MicButton({ onClick, disabled, className }: { onClick: () => void; disabled?: boolean; className: string }) {
+function Done({ talk, className }: { talk: Talking; className: string }) {
   return (
     <button
       type="button"
       data-main
-      onClick={onClick}
-      disabled={disabled}
-      aria-label="Talk"
-      title="Talk"
-      className={`relative flex shrink-0 items-center justify-center rounded-full transition-transform duration-200 ease-(--ease-settle) active:scale-95 disabled:opacity-40 ${className}`}
+      onClick={talk.finish}
+      disabled={talk.phase !== "listening"}
+      aria-label="Done talking"
+      title="Done talking"
+      className={`flex shrink-0 items-center justify-center rounded-full bg-on-brand transition-[scale] duration-200 ease-(--ease-settle) active:scale-95 disabled:opacity-60 ${className}`}
     >
-      <Mic className="size-7.5" aria-hidden="true" />
+      <span className="size-6 rounded-md bg-brand" aria-hidden="true" />
     </button>
   );
 }
 
-function Mute({ talk, look }: { talk: Talking; look: "paper" | "voice" }) {
+function Mute({ talk, look, size }: { talk: Talking; look: "paper" | "voice"; size: "medium" | "large" }) {
   return (
     <RoundButton
-      label="Say replies out loud"
+      label={talk.muted ? "Replies are only shown. Read them aloud" : "Replies are read aloud. Only show them"}
       icon={talk.muted ? VolumeX : Volume2}
       look={look}
-      size={look === "paper" ? "large" : "medium"}
-      className="relative"
-      aria-pressed={!talk.muted}
+      size={size}
       onClick={talk.toggleMuted}
     />
-  );
-}
-
-/** Typing goes the same way as talking. */
-function TypeIt({ start, onSend, onClose }: { start: string; onSend: (text: string) => void; onClose: () => void }) {
-  const [text, setText] = useState(start);
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => box.current?.focus(), []);
-
-  function send() {
-    if (!text.trim()) return;
-    onSend(text.trim());
-    setText("");
-  }
-  function onKeyDown(event: KeyboardEvent) {
-    // Enter also picks a word while typing in some Indian language keyboards
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      send();
-    }
-    if (event.key === "Escape") onClose();
-  }
-
-  return (
-    <div className="mt-4 flex items-end gap-2.5">
-      <RoundButton label="Stop typing" icon={X} size="medium" onClick={onClose} />
-      <textarea
-        ref={box}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKeyDown}
-        rows={1}
-        maxLength={4000}
-        aria-label="What happened with the bill"
-        placeholder="Rahul had 2 naan"
-        className="field-sizing-content max-h-32 min-h-13 min-w-0 flex-1 resize-none rounded-[1.625rem] bg-sheet px-5 py-3 text-lg/7 shadow-button placeholder:text-muted"
-      />
-      <button
-        type="button"
-        onClick={send}
-        disabled={!text.trim()}
-        aria-label="Send"
-        title="Send"
-        className="flex size-13 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition-transform duration-200 ease-(--ease-settle) active:scale-95 disabled:opacity-40"
-      >
-        <SendHorizontal className="size-6" aria-hidden="true" />
-      </button>
-    </div>
   );
 }

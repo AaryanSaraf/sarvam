@@ -6,6 +6,7 @@ question about every change, and what the speaker didn't say goes back to how it
 """
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
 from server.sarvam.decide import decide
@@ -60,31 +61,38 @@ def amount_paid(turn: Turn, draft: Draft) -> str | None:
     return said[int(likeliest)] if chance[likeliest] >= 0.5 else None
 
 
-ONLY_UNDO = (
-    "Is speaker_said only asking to undo, like 'undo that', 'pehle jaisa kar do' or 'change it back to how "
-    "it was', with no name, amount or day in it?"
-)
-# In seven languages, asking for it scored 0.42 or more. Corrections like "no, Karan was there too" got 0.08
-# at most, and refusals like "forget it" 0.37
-IS_UNDO = 0.4
+# Each is fooled by other things: the first by refusals, the second by "Rahul had the same as before"
+_UNDO = {
+    "undo": "Is speaker_said only asking to undo, like 'undo that', 'pehle jaisa kar do' or 'change it back "
+    "to how it was', with no name, amount or day in it?",
+    "like_before": "Does speaker_said have words for 'like before', 'as it was', 'the previous one' or "
+    "'undo'?",
+}
+
+
+def is_undo(said: str) -> bool:
+    """Asked with nothing but the sentence, because knowing what they'd been asked brought it down to 0.55.
+    On its own it came to 0.93 or more in eleven languages, and anything else to 0.58 at most."""
+    chance, _ = decide({"speaker_said": said}, _UNDO)
+    return (chance["undo"] + chance["like_before"]) / 2 >= 0.75
+
 
 Answer = Literal["yes", "no", "more"]
 
 
 def answer_to_offer(turn: Turn) -> Answer:
     """What they said to "Shall I save it?". Anything besides a plain yes or no is a correction."""
-    chance, _ = decide(
-        turn.state(),
-        {
-            "yes": "Does the speaker agree to what they were asked, like 'haan', 'yes' or 'kar do'? Asking "
-            "for things to go back to how they were isn't agreeing.",
-            "no": "Does the speaker refuse what they were asked, like 'nahi', 'no', 'not yet' or 'rehne do'?",
-            "more": "Besides agreeing or refusing, does speaker_said have a name, an amount, a dish, a day "
-            "or a correction in it?",
-            "undo": f"{ONLY_UNDO} Refusing, like 'mat karo', 'cancel' or 'forget it', isn't asking to undo.",
-        },
-    )
-    if chance["undo"] >= IS_UNDO or chance["more"] >= 0.5:
+    questions = {
+        "yes": "Does the speaker agree to what they were asked, like 'haan', 'yes' or 'kar do'? Asking "
+        "for things to go back to how they were isn't agreeing.",
+        "no": "Does the speaker refuse what they were asked, like 'nahi', 'no', 'not yet' or 'rehne do'?",
+        "more": "Besides agreeing or refusing, does speaker_said have a name, an amount, a dish, a day "
+        "or a correction in it?",
+    }
+    with ThreadPoolExecutor(1) as pool:
+        undo = pool.submit(is_undo, turn.said)
+        chance, _ = decide(turn.state(), questions)
+    if undo.result() or chance["more"] >= 0.5:
         return "more"
     # Only a clear yes saves. Those scored 0.82 or more, while "থাক", which is "let it be", got up to 0.66
     if chance["yes"] >= 0.7 and chance["yes"] > chance["no"]:

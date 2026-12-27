@@ -1,18 +1,18 @@
 import { type ReactNode, useState } from "react";
 import { TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
+import { useWhoHadIt } from "@shared/forms";
+import { called, faceNames } from "@shared/names";
+import { type Had, show } from "@shared/units";
 
-import { newId } from "../server";
+import type { FaceName, Person } from "../server";
 import { themed } from "../theme";
 import { color } from "../tokens";
-import { type Had, left, shareEqually, show, step } from "../units";
 import { Press, QuietButton } from "./buttons";
-import { Face, type FaceName, faceNames, type Someone } from "./Face";
+import { Face, type Someone } from "./Face";
 import { Icon } from "./Icon";
 import type { IconName } from "./icons";
 import { type Saving, useFinish } from "./Sheet";
 import { Words } from "./Words";
-
-export const NEEDS_AMOUNT = "Enter an amount, like 240 or 99.50";
 
 type FieldProps = Pick<TextInputProps, "maxLength" | "placeholder" | "autoCapitalize" | "autoCorrect"> & {
   label: string;
@@ -126,8 +126,6 @@ export function PickFace({ person, face, onPick }: { person: Someone; face: Face
   );
 }
 
-type Table = { id: string; name: string; face: FaceName | null; colour: number | null; friend: string | null };
-
 /** Who had it, and how much of it. */
 export function WhoHadIt({
   quantity,
@@ -136,61 +134,39 @@ export function WhoHadIt({
   onChange,
 }: {
   quantity: number;
-  people: Table[];
+  people: Person[];
   had: Had;
-  onChange: (people: Table[], had: Had) => void;
+  onChange: (people: Person[], had: Had) => void;
 }) {
-  const [newcomer, setNewcomer] = useState("");
-  const having = people.filter((person) => had[person.id]).map((person) => person.id);
-  const remaining = left(had, quantity);
-  const isOver = remaining.startsWith("-");
-  const set = (now: Had) => onChange(people, now);
-
-  function add() {
-    const typed = newcomer.trim();
-    if (!typed) return;
-    const known = people.find((person) => person.name.toLowerCase() === typed.toLowerCase());
-    const person = known ?? { id: newId("p", people), name: typed, face: null, colour: null, friend: null };
-    onChange(known ? people : [...people, person], step(had, person.id, 1, quantity));
-    setNewcomer("");
-  }
-
+  const who = useWhoHadIt(quantity, people, had, onChange);
   return (
     <View>
       <View style={[styles.wrap, { marginBottom: 8 }]}>
-        <QuietButton onPress={() => set(shareEqually(people.map((one) => one.id), quantity))}>Everyone equally</QuietButton>
-        {quantity > 1 && having.length > 1 && having.length < people.length && (
-          <QuietButton onPress={() => set(shareEqually(having, quantity))}>{`These ${having.length} equally`}</QuietButton>
-        )}
-        {having.length > 0 && <QuietButton onPress={() => set({})}>Nobody</QuietButton>}
+        <QuietButton onPress={who.everyoneEqually}>Everyone equally</QuietButton>
+        {who.some > 0 && <QuietButton onPress={who.someEqually}>{`These ${who.some} equally`}</QuietButton>}
+        {who.hasAny && <QuietButton onPress={who.nobody}>Nobody</QuietButton>}
       </View>
       {people.map((person) => {
         const units = had[person.id];
-        const name = person.id === "me" && person.name === "Me" ? "You" : person.name;
+        const name = called(person);
         return (
           <View key={person.id} style={styles.person}>
             <Face person={person} size={32} />
             <Words size={18} weight={units ? 600 : 400} tone={units ? color.text : color.muted} numberOfLines={1} style={styles.grow}>
               {name}
             </Words>
-            <Stepper label={`Less for ${name}`} icon="minus" disabled={!units} onPress={() => set(step(had, person.id, -1, quantity))} />
+            <Stepper label={`Less for ${name}`} icon="minus" disabled={!units} onPress={() => who.give(person.id, -1)} />
             <Words size={18} weight={600} style={styles.units} accessibilityLabel={`${name} had ${units ? show(units) : "none"}`}>
               {units ? show(units) : "0"}
             </Words>
-            <Stepper label={`More for ${name}`} icon="plus" onPress={() => set(step(had, person.id, 1, quantity))} />
+            <Stepper label={`More for ${name}`} icon="plus" onPress={() => who.give(person.id, 1)} />
           </View>
         );
       })}
-      <Words tone={isOver ? color.moneyOwed : color.muted} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">
-        {isOver
-          ? `That’s ${show(remaining.slice(1))} more than there is.`
-          : remaining === "0"
-            ? "None left."
-            : quantity === 1 && !having.length
-              ? "Nobody has it."
-              : `${show(remaining)} of ${quantity} left.`}
+      <Words tone={who.isOver ? color.moneyOwed : color.muted} style={{ marginTop: 8 }} accessibilityLiveRegion="polite">
+        {who.about}
       </Words>
-      <AddName label="Someone else’s name" value={newcomer} onChange={setNewcomer} onAdd={add} />
+      <AddName label="Someone else’s name" value={who.newcomer} onChange={who.setNewcomer} onAdd={who.add} />
     </View>
   );
 }

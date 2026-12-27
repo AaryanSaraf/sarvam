@@ -1,43 +1,19 @@
-import { useState } from "react";
 import { Alert } from "react-native";
+import { type Due, takeBack, usePayForm } from "@shared/accounts";
 
-import { attempt, ledgerChanged } from "../ledger";
-import { forField, toPaise } from "../money";
-import { pay, undoPay } from "../server";
 import { color } from "../tokens";
-import { Field, NEEDS_AMOUNT } from "../ui/forms";
+import { Field } from "../ui/forms";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { Words } from "../ui/Words";
 
-export type Due = { by: { id: string; name: string }; to: { id: string; name: string }; amount: number; group?: string };
-
 /** Someone paid someone back, in cash or any other way. */
-export function PaySheet({ due: { by, to, amount: owed, group }, onClose }: { due: Due; onClose: () => void }) {
+export function PaySheet({ due, onClose }: { due: Due; onClose: () => void }) {
   const toast = useToast();
-  const [amount, setAmount] = useState(forField(owed));
-  const [checked, setChecked] = useState(false);
-  const paise = toPaise(amount);
-
-  function save() {
-    setChecked(true);
-    if (!paise) return;
-    return attempt(async () => {
-      const { batch } = await pay(by.id, to.id, paise, group);
-      ledgerChanged();
-      toast({
-        text: "Marked as paid",
-        async undo() {
-          const problem = await attempt(() => undoPay(batch));
-          ledgerChanged();
-          toast({ text: problem || "That’s undone" });
-        },
-      });
-    });
-  }
+  const form = usePayForm(due, toast);
   return (
-    <Sheet title={`${by.id === "me" ? "You" : by.name} paid ${to.id === "me" ? "you" : to.name}`} save="Mark as paid" onSave={save} onClose={onClose}>
-      <Field label="Amount" value={amount} onChange={setAmount} keyboard="decimal-pad" placeholder="₹" problem={checked && !paise ? NEEDS_AMOUNT : undefined} />
+    <Sheet title={form.title} save="Mark as paid" onSave={form.save} onClose={onClose}>
+      <Field label="Amount" value={form.amount} onChange={form.setAmount} keyboard="decimal-pad" placeholder="₹" problem={form.problem} />
       <Words tone={color.muted} style={{ marginTop: 12 }}>
         This only notes it down. PaiSay doesn’t move any money.
       </Words>
@@ -51,11 +27,7 @@ export function askToTakeBack(what: string, batch: string, toast: ReturnType<typ
     {
       text: "Remove",
       style: "destructive",
-      async onPress() {
-        const problem = await attempt(() => undoPay(batch));
-        ledgerChanged();
-        toast({ text: problem || "Payment removed" });
-      },
+      onPress: () => takeBack(batch, toast),
     },
   ]);
 }

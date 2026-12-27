@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, Linking, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Talking } from "@shared/useTalk";
 
 import { useBack } from "../nav";
 import { themed } from "../theme";
@@ -13,7 +14,6 @@ import { Words } from "../ui/Words";
 import { Edge } from "./Edge";
 import { Heard, letters } from "./Heard";
 import { TypeIt } from "./TypeIt";
-import type { Talking } from "./useTalk";
 
 type Props = {
   talk: Talking;

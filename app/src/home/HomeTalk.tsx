@@ -1,17 +1,19 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Pressable, Share, StyleSheet, View } from "react-native";
+import { agreeing, hasCard } from "@shared/edits";
+import { ledgerChanged } from "@shared/ledger";
+import type { Reply } from "@shared/useTalk";
 
-import { attempt, ledgerChanged } from "../ledger";
 import { useBack, useNav, useScreen } from "../nav";
-import { confirmHome, dropHome, getHome, type HomeReply, inWords, makeLink, type Me, Problem, sayHome, undoHome } from "../server";
+import { attempt, confirmHome, dropHome, getHome, type HomeReply, inWords, makeLink, type Me, Problem, sayHome, undoHome } from "../server";
 import { themed } from "../theme";
 import { color } from "../tokens";
 import { RoundButton } from "../ui/buttons";
 import type { Someone } from "../ui/Face";
 import { useToast } from "../ui/Toast";
-import { type Reply, useTalk } from "../voice/useTalk";
+import { useTalk } from "../voice/useTalk";
 import { VoicePanel } from "../voice/VoicePanel";
-import { Card, hasCard } from "./Card";
+import { Card } from "./Card";
 import { YouSheet } from "../account/YouSheet";
 
 type Props = {
@@ -161,11 +163,6 @@ export function HomeTalk({ group, known, hint, example, children, sheet }: Props
       )}
     </View>
   );
-}
-
-function agreeing({ kind, answer }: HomeReply): string {
-  if (kind === "answer") return `Remind ${answer?.friend?.name ?? "them"}`;
-  return kind === "group" ? "Make the group" : "Save";
 }
 
 const styles = themed(() => ({

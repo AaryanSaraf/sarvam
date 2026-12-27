@@ -16,12 +16,12 @@
         "feat-001"
       ],
       "status": "in-progress",
-      "evidence": "2026-12-26, all with live Sarvam. ./init.sh live passes, with 60 of 60 sentences understood. 207 real receipt photos read by Document AI: 201 list dishes, and 198 of those add up to the printed total. 73 sentences written for three real bills and not tuned on beforehand: 67 right the first time (21/25, 24/24, 22/24). In Chrome at 375px on the container: two real Indian bills went from photo to a split that adds up to the paisa, one of them from a single spoken explanation. Also checked there: typing, tapping to correct, undo out loud, cashback, amount paid, renaming, blocked microphone, offline, silence, two tabs, wrong files. Not checked: a real person's voice, a noisy room, a real phone. The user hasn't tried it yet. 2026-12-27, quantities reworked: Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: \"no, it was for me and Rahul\" got a needless question, though it was right in runs 3 and 4. Before that work it was 59 of 60; progress.md lists every run, including two that failed on the way. In Chrome at 375px on the final code: the four agreed cases, typed into a real split, gave 1/3 and 2/3, 1/2 each with 3 naan left, 1/2 with 1/4 and 1/4, and a question instead of a negative amount. The new each-or-between question showed too. Not checked: these by voice in the browser, hand edits to a plate counted in pieces beyond the API test, a real phone. 2026-12-27, after a code review of server/splits: 7 problems fixed, each with a test. ./init.sh live passes with 66 of 68 sentences, and both misses asked instead of splitting wrongly; progress.md lists the failed runs on the way. Not checked: these fixes in the browser."
+      "evidence": "2026-12-26, all with live Sarvam. ./init.sh live passes, with 60 of 60 sentences understood. 207 real receipt photos read by Document AI: 201 list dishes, and 198 of those add up to the printed total. 73 sentences written for three real bills and not tuned on beforehand: 67 right the first time (21/25, 24/24, 22/24). In Chrome at 375px on the container: two real Indian bills went from photo to a split that adds up to the paisa, one of them from a single spoken explanation. Also checked there: typing, tapping to correct, undo out loud, cashback, amount paid, renaming, blocked microphone, offline, silence, two tabs, wrong files. Not checked: a real person's voice, a noisy room, a real phone. The user hasn't tried it yet. 2026-12-27, quantities reworked: Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: \"no, it was for me and Rahul\" got a needless question, though it was right in runs 3 and 4. Before that work it was 59 of 60; progress.md lists every run, including two that failed on the way. In Chrome at 375px on the final code: the four agreed cases, typed into a real split, gave 1/3 and 2/3, 1/2 each with 3 naan left, 1/2 with 1/4 and 1/4, and a question instead of a negative amount. The new each-or-between question showed too. Not checked: these by voice in the browser, hand edits to a plate counted in pieces beyond the API test, a real phone. 2026-12-27, after a code review of server/splits: 7 problems fixed, each with a test. ./init.sh live passes with 66 of 68 sentences, and both misses asked instead of splitting wrongly; progress.md lists the failed runs on the way. Not checked: these fixes in the browser. 2026-12-27, evening: 92 of 92 sentences on a bill, half of them within 0.6s, slowest 2.1s."
     },
     {
       "id": "feat-003",
       "name": "New look for splitting a bill, in the Android app",
-      "description": "The Expo app in app/, starting with one test screen for live voice and all ten scripts on a real phone. Then the design canvas, for real: tokens and fonts, the voice panel, the talking coin, portraits, and the Scan, Bill and Shares screens. The draft knows who paid, and asks if nobody said. Checking the bill is only a step when it doesn't add up. The app opens on scanning a bill. The website in web/ goes once the app does all of this. PLAN.md step 1.",
+      "description": "The Expo app in app/, starting with one test screen for live voice and all ten scripts on a real phone. Then the design canvas, for real: tokens and fonts, the voice panel, the talking coin, portraits, and the Scan, Bill and Shares screens. The draft knows who paid, and asks if nobody said. Checking the bill is only a step when it doesn't add up. The app opens on scanning a bill. The website stays too: feat-020. PLAN.md step 1.",
       "dependencies": [
         "feat-001"
       ],
@@ -36,7 +36,7 @@
         "feat-003"
       ],
       "status": "blocked",
-      "evidence": "The server is live, the release APK is not built. 2026-12-27: ef82973 runs at https://app-production-ef0a3d6b.up.railway.app with its own Postgres. On that address, with the tests' dinner.jpg and a computer voice: the bill was read in 6s and adds up, words showed while talking, the split was right, the shares add up to the paisa, and the reply was spoken. Another visitor gets a 404 for the same split. Not checked: a real phone, a real voice. No spending limits."
+      "evidence": "2026-12-27. Written and tested on the Mac, not deployed: the spending limit of Rs 300 a day (tests/test_spending.py), and the container, which was built and started against an empty database. The release APK is built for https://paisay.up.railway.app, 49 MB, and its contents were checked, but nobody has opened it, because that server isn't there yet. Blocked on the user: deploying, how the APK is signed, and sharing it. An older version, ef82973, runs at https://app-production-ef0a3d6b.up.railway.app with its own Postgres and no spending limit. On that address, with the tests' dinner.jpg and a computer voice: the bill was read in 6s and adds up, words showed while talking, the split was right, the shares add up to the paisa, and the reply was spoken. Not checked: a real phone, a real voice."
     },
     {
       "id": "feat-015",
@@ -86,7 +86,7 @@
         "feat-016"
       ],
       "status": "in-progress",
-      "evidence": "37 of 37 told expenses right against the real Sarvam. On the user's phone, 2026-12-27: the cab in Tamil, recorded and typed, then \"Karan was there too\" by voice. Not checked: a real voice."
+      "evidence": "36 of 37 told expenses right against the real Sarvam, and 37 of 37 in the run before. On the user's phone, 2026-12-27: the cab in Tamil, recorded and typed, then \"Karan was there too\" by voice. Not checked: a real voice."
     },
     {
       "id": "feat-011",
@@ -96,7 +96,7 @@
         "feat-004"
       ],
       "status": "in-progress",
-      "evidence": "By voice, 14 of 14 paybacks and 8 of 8 new groups right against the real Sarvam. On the user's phone, 2026-12-27: groups, settling up, a payback, a new group by typing and by hand, and a link up to the share sheet. The pay page was looked at in a browser. Not checked: paying from a UPI app, scanning the QR code."
+      "evidence": "By voice, 16 of 16 paybacks and 8 of 8 new groups right against the real Sarvam. On the user's phone, 2026-12-27: groups, settling up, a payback, a new group by typing and by hand, and a link up to the share sheet. The pay page was looked at in a browser. Not checked: paying from a UPI app, scanning the QR code."
     },
     {
       "id": "feat-007",
@@ -106,7 +106,18 @@
         "feat-011"
       ],
       "status": "in-progress",
-      "evidence": "135 of 136 sentences on Home understood by the real Sarvam, questions among them. On the user's phone, 2026-12-27: a typed question inside a group showed the canvas's screen. Not checked: hearing the answer."
+      "evidence": "157 of 157 sentences on Home understood by the real Sarvam, questions among them. On the user's phone, 2026-12-27: a typed question inside a group showed the canvas's screen. Not checked: hearing the answer."
+    },
+    {
+      "id": "feat-020",
+      "name": "Website made for computers",
+      "description": "The website with everything the Android app does, laid out for a computer: friends and groups, the page, and PaiSay's voice side by side. Bills are dropped, pasted or chosen. Everything works from the keyboard. It still works at phone size. Asked for by the user on 2026-12-27.",
+      "dependencies": [
+        "feat-018",
+        "feat-011"
+      ],
+      "status": "in-progress",
+      "evidence": "2026-12-27. In the desktop app's browser at 1440x900, 1024x700, 768x1024, 390x844 and 844x390, light and dark: Home, friends, groups, settling up, a bill, telling it an expense, all forms with their error messages, settings, deleting everything, welcome, scan, a wrong address. A real receipt photo dropped on the page was read right. A second person joined by an invite in the browser and saw the same balances. The pay page shows a QR code on a computer and a UPI button on a phone. In headless Chrome with recorded speech as the microphone: live words, the right split about 1.2s after the last word, no console errors. Measured on 8 pages: text contrast 4.5 or more in both themes, every control named and at least 40px, nothing scrolls sideways. Checked against ui-ux-pro-max and unslop-ui. The container serves it. Not checked: a real voice, a phone's camera in a browser, Safari, Firefox, a real screen reader."
     },
     {
       "id": "feat-019",
@@ -116,8 +127,8 @@
         "feat-018",
         "feat-011"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "2026-12-27. The review followed .claude/skills/thermo-nuclear-code-quality-review by reading it, because Claude can't start that skill itself. Fixed: the app and the website had the same forms, conversation, account steps and server calls written twice, now once in shared/; undo is decided in one place, not three; a special case about money in understand.py is gone; the server compresses what it sends. The longest file is 682 lines. Left as it is: 18 short stretches of 4 to 12 lines that look the same in both, nearly all of it layout. Tests after it: ./init.sh passes. In ./init.sh live, 57 of 58 passed; the other hit Sarvam's rate limit and passed when run again more slowly. On the website, a photo goes to saved shares, exact to the paisa, and back with undo. Left: the same on the phone, which was in use."
     },
     {
       "id": "feat-008",
@@ -127,8 +138,8 @@
         "feat-009",
         "feat-016"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "2026-12-27: the sample bill opens from Home in the app and on the website, without signing up or scanning. README rewritten. Left, and all of it needs the user: a real voice on a real phone, the demo video, submitting."
     },
     {
       "id": "feat-002",

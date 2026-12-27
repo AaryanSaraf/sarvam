@@ -255,13 +255,15 @@ class Conversation:
     def _payback(self, turn: Turn, noted: PaybackWaiting, text: str) -> HomeReply:
         before = Payback(noted.by, noted.to, noted.amount, noted.everything, noted.group)
         found = hear_payback(turn, self.book, self.around, before)
+        owed = 0 if found.problem else owed_between(self.book, found.by, found.to, found.group or "all")
+        if found.either_way and owed < 0:
+            found.by, found.to, owed = found.to, found.by, -owed
         waiting = PaybackWaiting(
             by=found.by, to=found.to, amount=found.amount, everything=found.everything, group=found.group
         )
         self.talk.waiting = waiting
         if found.problem:
             return self._reply("unclear", found.problem, text, asks=True)
-        owed = owed_between(self.book, found.by, found.to, found.group or "all")
         by, to = self._name(found.by), "you" if found.to == ME else self._name(found.to)
         if found.everything and owed <= 0:
             self.talk.waiting = None

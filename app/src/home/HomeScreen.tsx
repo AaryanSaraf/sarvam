@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
+import { rupees } from "@shared/money";
 
 import { loadHome, useLoaded } from "../ledger";
-import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { type FriendRow, type GroupRow, type Home, inWords, startSample } from "../server";
 import { themed } from "../theme";

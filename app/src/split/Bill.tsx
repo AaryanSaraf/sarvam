@@ -1,8 +1,9 @@
 import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
+import { rupees } from "@shared/money";
+import { called, extraName, whoHad } from "@shared/names";
+import { isMoreThanOne, show } from "@shared/units";
 
-import { rupees } from "../money";
-import { called, extraName, whoHad } from "../names";
 import type { Draft, Item, Sums } from "../server";
 import { themed } from "../theme";
 import { color, shadow } from "../tokens";
@@ -10,7 +11,6 @@ import { QuietButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
 import { Land, Marked } from "../ui/moves";
 import { Amount, Words } from "../ui/Words";
-import { isMoreThanOne, show } from "../units";
 
 /** Something on the bill to look at or change. Without an id, a new one. */
 export type Opened =

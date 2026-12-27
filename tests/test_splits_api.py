@@ -75,7 +75,6 @@ def test_files_that_are_not_a_bill_are_refused(client, file, status):
 def test_a_split_is_only_its_owners(client, split):
     stranger = TestClient(main.app)
     path = f"/api/splits/{split['id']}"
-    assert stranger.get("/api/splits").json() == []
     for answer in (
         stranger.get(path),
         put(stranger, split),
@@ -159,9 +158,3 @@ def test_talking_waits_for_the_bill_to_be_checked(client):
 
 def test_there_is_nothing_to_hear_before_we_have_answered(client, split):
     assert client.get(f"/api/splits/{split['id']}/reply.mp3").status_code == 404
-
-
-def test_earlier_splits_are_listed(client, split):
-    client.post("/api/splits")  # an empty one isn't worth listing
-    (one,) = client.get("/api/splits").json()
-    assert (one["place"], one["total"], one["people"]) == ("Cafe", 250_00, [])

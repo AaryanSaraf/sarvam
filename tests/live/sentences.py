@@ -54,6 +54,18 @@ def everyone(people: str) -> dict:
 
 CASHBACK = Extra(id="x2", kind="cashback", name="Cashback", amount=50_00)
 MINE = Extra(id="x2", kind="discount", name="Discount", amount=500_00, people=[ME])
+SHARED = table(
+    "Rahul Tara",
+    paid_by=ME,
+    paneer="Me 1/3, Rahul 1/3, Tara 1/3",
+    biryani="Me 1/2, Tara 1/2",
+    dal="Rahul 1",
+    naan="Me 2, Tara 2",
+    coke="Me 3/2, Tara 3/2",
+    soda="Rahul 1",
+    jamun="Me 1, Tara 1",
+)
+ALL_DONE = "That's everything. You paid, so ₹945 comes back to you. Shall I save it?"
 HOW_PAID = "Who paid, and was it the full ₹1,764, or was there a discount, tip or cashback?"
 WHO_PAID = "Who paid the ₹1,764?"
 TOO_MUCH = "The ₹500 discount is more than you had to pay. How much was it, and who was it for?"
@@ -344,6 +356,14 @@ CASES = [
     ),
     ("teen coke the, ek ek sabne li", table("Rahul Priya"), START, dict(coke="Me 1, Rahul 1, Priya 1")),
     ("maine sirf ek naan khayi", table("Rahul Priya"), START, dict(naan="Me 1")),
+    # "Only" takes a dish away from everyone else who was noted for it
+    ("Coke sirf Tara ki thi", SHARED, ALL_DONE, dict(coke="Tara 3")),
+    ("only Tara had the coke", SHARED, ALL_DONE, dict(coke="Tara 3")),
+    ("naan only I had", SHARED, ALL_DONE, dict(naan="Me 4")),
+    ("biryani sirf maine khayi", SHARED, ALL_DONE, dict(biryani="Me 1")),
+    ("lime soda-வ Tara மட்டும் குடிச்சா", SHARED, ALL_DONE, dict(soda="Tara 1")),
+    ("gulab jamun sirf Rahul aur Tara ne khaye", SHARED, ALL_DONE, dict(jamun="Rahul 1, Tara 1")),
+    ("paneer Rahul ne nahi khaya", SHARED, ALL_DONE, dict(paneer="Me 1/2, Tara 1/2")),
     ("we all shared the naan", table("Rahul"), START, dict(naan="Me 2, Rahul 2")),
     # What a number is a number of: things on the bill, pieces of a plate, or part of the whole line
     ("Rahul and I shared one", table("Rahul"), "Who had the 4 Butter Naan?", dict(naan="Me 1/2, Rahul 1/2")),

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
+import { onDay } from "@shared/days";
+import { rupees } from "@shared/money";
 
-import { onDay } from "../days";
-import { rupees } from "../money";
 import type { Answer, AnswerLine } from "../server";
 import { themed } from "../theme";
 import { color } from "../tokens";

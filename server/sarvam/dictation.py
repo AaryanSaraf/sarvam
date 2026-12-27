@@ -9,11 +9,12 @@ from dataclasses import dataclass
 
 from sarvamai import DictateAudioInput, DictateConfigUpdate, DictateEnd
 
-from server.sarvam import SarvamProblem, async_client, explained
+from server.sarvam import SarvamProblem, async_client, explained, spending, stop_when_used_up
 
 log = logging.getLogger("paisay")
 
 SAMPLE_RATE = 16000
+BYTES_PER_SECOND = SAMPLE_RATE * 2
 LONGEST_WORD = 64
 
 
@@ -35,6 +36,8 @@ async def dictate(sound: AsyncIterator[bytes], names: list[str]) -> AsyncIterato
         style={"preset": "clean", "rules": "Write every number as digits. Keep every name, item and amount."},
         vocabulary=[{"word": word} for word in words.values()],
     )
+    await asyncio.to_thread(stop_when_used_up)
+    heard_bytes = 0
     with explained():
         async with AsyncExitStack() as stack:
             live = await _connect(stack)
@@ -42,7 +45,9 @@ async def dictate(sound: AsyncIterator[bytes], names: list[str]) -> AsyncIterato
             await live.update_config(settings)
 
             async def send() -> None:
+                nonlocal heard_bytes
                 async for chunk in sound:
+                    heard_bytes += len(chunk)
                     await live.send_audio(DictateAudioInput(audio=base64.b64encode(chunk).decode()))
                 await live.end(DictateEnd())
 
@@ -68,6 +73,8 @@ async def dictate(sound: AsyncIterator[bytes], names: list[str]) -> AsyncIterato
                 sending.cancel()
                 with suppress(asyncio.CancelledError):
                     await sending
+                seconds = heard_bytes / BYTES_PER_SECOND
+                await asyncio.to_thread(spending.add, seconds * spending.DICTATE_SECOND)
 
 
 async def _connect(stack: AsyncExitStack):

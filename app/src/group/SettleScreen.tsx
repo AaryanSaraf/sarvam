@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import type { Due } from "@shared/accounts";
+import { rupees } from "@shared/money";
 
 import { HomeTalk } from "../home/HomeTalk";
-import { type Due, PaySheet } from "../home/PaySheet";
+import { PaySheet } from "../home/PaySheet";
 import { useLoaded } from "../ledger";
-import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { getGroup, getHome, type Transfer } from "../server";
 import { themed } from "../theme";
