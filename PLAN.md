@@ -35,7 +35,7 @@ Splitfast's terms forbid copying it. We take the idea of the flow. Its artwork, 
 | Ask it | Ask it | A spoken question, the number, and the expenses behind it |
 | Pay page | Not drawn | What a friend sees when they open a payment link |
 
-**Not drawn yet,** so they follow the same system and get checked with the user as they're built: reading the bill, a bill that doesn't add up, thinking, typing, microphone blocked, an empty Home, more than four people, a long bill, asking who paid, the pay page.
+**Not drawn yet,** so they follow the same system and get checked with the user as they're built: reading the bill, a bill that doesn't add up, thinking, typing, microphone blocked, an empty Home, more than four people, a long bill, asking who paid, the pay page, account setup, the friends list, inviting, settings, and dark mode.
 
 ## How each part behaves
 
@@ -69,7 +69,35 @@ If previews arrive late or jump around, only the highlight stays while you talk,
 
 **Paying back.** A link opens our pay page, with the amount, a UPI QR code and a button that opens a UPI app. It's a web page because the friend doesn't have the app, and chat apps often don't make `upi://` links tappable. It's one small page from our server, and the only web page we keep. PaiSay can't see whether the money arrived, so a debt stays until you say "Rahul ने दे दिए".
 
-**One phone.** Friends don't need the app, and don't see your ledger. Groups shared between phones are parked.
+## Accounts and friends
+
+Decided on 2026-12-27, replacing "one phone, and friends don't see your ledger".
+
+**Setting up an account.** The first time the app opens, it offers "Continue with Google" or "Skip for now". Then it asks for a username, and a UPI ID if you want to add one. Skipping gives you a private ledger on this phone, as before. Signing in later keeps everything in it.
+
+**A friend is anyone you've added, or split an expense with.** The friends list has "Add a friend". Splitting works by saying names, whether or not those people have the app:
+
+| The name you say | What happens |
+| --- | --- |
+| A friend who's on PaiSay | The expense is in both your apps as soon as you save it |
+| A friend who isn't yet | A normal split. They're marked as not on PaiSay |
+| Not in your friends list | A normal split, with the name as you said it. The summary marks them as new, and they become a friend when you save |
+| Close to a friend's name | The same, with a small hint: "Did you mean Rahul S?" One tap picks him. It's never changed without that tap |
+| Shared by two friends at the table | PaiSay asks which one |
+
+**Finding close names.** Code catches the same name and different spellings of it (`people.sounding_like`). Prism scores what's left against the friends list. Measure the question before choosing its cut-off.
+
+**Inviting.** Tapping someone who isn't on PaiSay, in the friends list or in the summary, offers to invite them. The invite is a link. It opens a web page with what they owe, and a button that opens the app, where they confirm it's them. For a group, one link does for everyone, and each person taps their own name. A name can only be taken once, and you can disconnect someone if the wrong person took it.
+
+**Once they're connected:**
+
+- You're in each other's friends lists.
+- An expense is saved once, on the server, and you both see that one. Corrections show up for both.
+- Old expenses with them appear too, however long ago they were, because they were saved under the same friend.
+- They show under the username they chose. The name you called them still works when you talk.
+- They only see expenses they're part of. Only the person who added an expense can change it, to start with.
+
+Two accounts are never connected because their names match.
 
 ## The app
 
@@ -108,7 +136,8 @@ Mic ──> our server ──> Dictate ──> live words ──> highlight
 
 - Models never do arithmetic. Our code computes, in whole paise.
 - Nothing is saved until the person confirms. Every save can be undone.
-- An unknown friend, group or date becomes a question, never a guess. Two friends whose names sound alike do too.
+- An unknown group or date becomes a question, never a guess. So does a name that two friends share.
+- An unknown person never holds up a split. They stay as the name you said, marked as new, and are only matched to a friend by a tap.
 - Balances are worked out from expenses and payments each time, never stored.
 - The API key stays on the server. Audio and photos are passed to Sarvam and not stored by us.
 
@@ -128,14 +157,17 @@ A bill should cost about ₹3 from photo to shares. That's an estimate, to be me
 
 | Table | Holds |
 | --- | --- |
-| `friends` | Name, colour and portrait, belonging to a guest |
+| `friends` | Name, colour and portrait, belonging to a guest. Also the account they turned out to be, once connected |
+| `invites` | The link for one friend or one group, who made it, and which names are taken |
 | `groups`, `group_members` | Name, colour, and which friends are in it |
 | `expenses`, `expense_shares` | What it was, when, who paid, and what each person owes. Points to its split |
 | `payments` | Who paid whom back, how much, when |
 
 `users` also gets a UPI ID, asked for the first time a payment link is sent. Each payment link has its own unguessable address and shows one amount, nothing else.
 
-Sign-in stays as it is: a private guest ledger kept by a cookie, which Android keeps for the app. Uninstalling the app or clearing its data loses it, and the app says so.
+`users` also gets a username, and a Google ID for people who sign in. Our server checks Google's sign-in itself, so there's no Clerk or other service in between.
+
+Without signing in, a ledger is kept by a cookie, which Android keeps for the app. Uninstalling the app or clearing its data loses it, and the app says so.
 
 ## Design
 
@@ -161,7 +193,7 @@ Text on these backgrounds was checked: all of it is 4.9:1 or better. The friends
 - **Shapes:** round buttons, soft white cards, dashed lines on anything that's a bill.
 - **Moving parts:** faces drop onto the dish, the highlighter sweeps, the panel's edge follows the sound. All of it holds still with reduced motion on.
 - **Our own drawings:** the coin that talks, the portraits, the khata.
-- **Light only in this version.** Dark needs its own check on every screen.
+- **Light and dark.** It follows the phone, or what's chosen in settings. PaiSay's black panel would vanish on a dark page, so it needs its own dark colours. Every screen is checked in both.
 - **Phone screens only.** The website's centred column for wide screens goes with the website. On a phone held sideways, the voice panel goes next to the bill.
 
 ## Order of work
@@ -175,34 +207,40 @@ The hackathon page says updates close at 12 AM IST on Dec 30, so the deadline is
 | | **Friends try it,** then fix what they find | A few friends have each split a bill on their own phones. Every sentence it got wrong is in `sentences.py`, and is right or listed as a known miss | Dec 28 |
 | 3 | **Faces land as you talk** (feat-015) | Previews show at each pause, and `./init.sh live` scores about what it does now, 77 of 79 | Dec 28 |
 | 4 | **Save, friends, Home** (feat-016) | A saved bill changes Home's number to the exact paisa, and undo puts it back | Dec 28 |
+| 4a | **Accounts and shared expenses** (feat-017) | On two phones: I split a bill with someone new, invite them, and they see that expense and the older ones. A correction shows on both | Dec 28 |
+| 4b | **Settings and dark mode** (feat-018) | Username, picture, UPI ID, spoken replies, theme, connected friends, deleting my data and a privacy note all work. Every screen has been looked at in light and dark | Dec 28 |
 | 5 | **Say it** (feat-004) | At least 27 of 30 spoken expenses, in seven languages, come out right | Dec 28 |
 | 6 | **Groups and settling up** (feat-011) | A trip settles in few payments, and a payment link opens a UPI app | Dec 29 |
 | 7 | **Ask it** (feat-007) | A spoken question gets the right number, spoken back | Dec 29 |
+| 7a | **Code quality review** (feat-019) | `thermo-nuclear-code-quality-review` has been run on the whole project, and what it found is fixed or written down. Then every test passes again, live ones too, and a bill still goes from photo to shares on the phone | Dec 29 |
 | 8 | **Finish** (feat-008) | Sample bill, README, demo video, submitted | Dec 29 |
 
 **The spending limit is ₹300 a day in total,** about 100 bills, and nothing else. You decided on 2026-12-27 not to limit scans or spoken sentences for each person. So one person can use up the day for everyone. When it's used up, the app says so and the bill can still be split by hand.
 
 After step 2 there's something worth submitting, and every step after it leaves the app in that state. Step 2 comes early because judges can't use the APK without a live server.
 
-**No new features after 6 pm on Dec 29.** If time runs out, cut from the bottom: Ask it first, then groups. Faces landing as you talk is worth more than either, because it's what people will remember from the demo.
+**One session at a time,** each at extra high effort, committing often on the Mac. Two at once would edit the same files.
+
+**No new features after 6 pm on Dec 29.** The code quality review has to be finished by then too. If time runs out, cut from the bottom: Ask it first, then groups. Faces landing as you talk is worth more than either, because it's what people will remember from the demo.
 
 ## Parked
 
 Not in this version, unless the user brings one back.
 
 - **Tracking your own spending:** entries, accounts, transfers, analytics, recurring bills, goals, categories. [docs/screens.md](docs/screens.md) lists those screens. The Home, sidebar and charts already built for it come out in step 1, so the live link never shows sample numbers. Until step 4 the app opens on scanning a bill.
-- **Shared groups:** invite links, and several phones splitting one bill.
+- **Several phones splitting one bill at the same time.**
 - **UPI payment screenshots.**
 - **An iPhone app.** Expo can build one from the same code, once there's a paid Apple account.
 - The long scrolling website.
-- Dark theme, several people paying one bill, several expenses in one sentence.
+- Several people paying one bill, several expenses in one sentence.
 
 ## Done means
 
-- On an Android phone, with no sign-up, someone scans a real bill and splits it without tapping a dish.
+- On an Android phone, with sign-in skipped, someone scans a real bill and splits it without tapping a dish.
 - It asks about whatever they left out, and nothing is saved before everyone's share is on screen.
 - Shares add up to what was paid, to the exact paisa. So do balances after a few bills and payments.
 - Microphone refused, network lost or Sarvam down: the bill can still be split by hand.
+- An expense saved on one phone shows up on a connected friend's phone.
 - A judge with no bill to hand can try the sample one.
 
 ## Needed from you
@@ -211,4 +249,5 @@ Not in this version, unless the user brings one back.
 - **Your Android phone,** plugged in with USB debugging on, while the app is being built.
 - **A few friends** for ten minutes each on Dec 28, as soon as the APK can be shared. A real person's voice, a noisy room and a real phone are all still untested.
 - **Someone who speaks Tamil** to read the lines on the canvas.
+- **A Google Cloud login for the app,** for "Continue with Google". Only you can create it. Inviting and connecting friends doesn't need it.
 - **The demo video:** you talking to it, on a real bill.

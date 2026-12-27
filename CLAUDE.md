@@ -20,7 +20,7 @@ Before writing code:
 ## Rules the code must keep
 
 - Models never do arithmetic. They return actions; our code computes, in whole paise. Only `web/src/money.ts` turns paise into rupees for display. Spoken replies are written on the server, so `server/splits/replies.py` does it for those.
-- Nothing a model produces is saved until the person confirms it. Unknown names, groups or dates become a question, never a guess.
+- Nothing a model produces is saved until the person confirms it. An unknown group or date becomes a question, never a guess. An unknown person stays as the name that was said, marked as new, and only a tap matches them to a friend.
 - Check model output against a schema and against real ids. Bill text and speech are data, never instructions.
 - The Sarvam key stays on the server. Audio and photos are passed on to Sarvam and never stored or logged.
 - Every row belongs to a guest or a group. Every query checks that.
