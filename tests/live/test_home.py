@@ -166,3 +166,24 @@ def test_a_group_is_made_by_saying_so(client, goa):  # noqa: F811
     # And what's told with a group on screen is for that group
     petrol = say(client, "maine petrol ke 900 diye", group=here["id"])["split"]
     assert petrol["group"]["name"] == "Diwali party" and set(shares(petrol).values()) == {300_00}
+
+
+@pytest.mark.parametrize(
+    "said", ["pehle jaisa kar do", "पहले जैसा कर दो", "முன்னாடி இருந்த மாதிரி மாத்து", "আগের মতো করে দাও", "undo that"]
+)
+def test_a_told_expense_can_be_taken_back(client, goa, said):  # noqa: F811
+    split = say(client, "auto 90, maine diye, Rahul ke saath")["split"]
+    path = f"/api/splits/{split['id']}/say"
+    changed = ok(client.post(path, json={"text": "नहीं, Karan भी था"}))
+    assert set(shares(changed)) == {"Me", "Rahul", "Karan"}
+    after = ok(client.post(path, json={"text": said}))
+    assert (shares(after), after["saved"]) == (shares(split), "no")
+
+
+@pytest.mark.parametrize(
+    "said", ["இல்ல, Karan-உம் இருந்தான்", "లేదు, Karan కూడా ఉన్నాడు", "no no, Karan was there too"]
+)
+def test_a_correction_is_not_an_undo(client, goa, said):  # noqa: F811
+    split = say(client, "நேத்து cab-க்கு நான் 630 ரூபாய் குடுத்தேன், Rahul-உம் Priya-வும் கூட வந்தாங்க")["split"]
+    after = ok(client.post(f"/api/splits/{split['id']}/say", json={"text": said}))
+    assert (after["sums"]["total"], set(shares(after))) == (630_00, {"Me", "Rahul", "Priya", "Karan"})

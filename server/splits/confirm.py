@@ -72,9 +72,12 @@ def answer_to_offer(turn: Turn) -> Answer:
             "no": "Does the speaker refuse what they were asked, like 'nahi', 'no', 'not yet' or 'rehne do'?",
             "more": "Besides agreeing or refusing, does speaker_said have a name, an amount, a dish, a day "
             "or a correction in it?",
+            "undo": "Does the speaker want the last change taken back, like 'undo that' or 'pehle jaisa "
+            "kar do'?",
         },
     )
-    if chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
+    # "Pehle jaisa kar do" sounds like a yes too, up to 0.89. A plain yes or no is under 0.37 for undo
+    if chance["undo"] >= 0.4 or chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
         return "more"
     return "yes" if chance["yes"] > chance["no"] else "no"
 

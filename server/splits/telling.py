@@ -87,23 +87,20 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         state = around.known.state() | {"noted_before": noted} | turn.state()
         picks = {"kind": (_KIND, CATEGORIES), "language": (_LANGUAGE, LANGUAGES)}
         routed = pool.submit(decide_several, state, _TOPICS, picks)
-        heard = pool.submit(ask_json, told_conversation(noted, around.known, turn), max_tokens=400)
+        # Not who their friends are: with the list it writes Rahul for Raju, or leaves Raju out
+        groups = Known((), tuple((name, ()) for name, _ in around.known.groups))
+        heard = pool.submit(ask_json, told_conversation(noted, groups, turn), max_tokens=400)
         topic, picked = routed.result()
         spoken = picked["language"][0] if picked["language"][1] >= 0.6 else language
-        if topic["undo"] >= 0.7:
-            return Understood(changes, spoken, "", undo=True)
         money = start_money(pool, draft, turn) if topic["money"] >= LIKELY and draft.items else None
         told, whole = read(heard.result())
         if not whole:
             changes.ask(MISSED)
-        checked, lost = check(told, draft, state, around)
-        if lost:
-            # It wrote Rahul for Raju, only because Rahul was on the list. So again, without the list
-            groups = tuple((name, ()) for name, _ in around.known.groups)
-            told, _ = read(ask_json(told_conversation(noted, Known((), groups), turn), max_tokens=400))
-            checked, _ = check(told, draft, state, around)
-        told = checked
+        told = check(spelt_like_friends(told, turn.said, around), draft, state, around)
         apply(changes, told, around)
+        # "No, Karan was there too" can score 0.7 as well, but it changes something
+        if topic["undo"] >= (LIKELY if changes.draft == draft else 0.8):
+            return Understood(Changes(draft), spoken, "", undo=True)
         if told.what or not draft.items:
             kind, sure = picked["kind"]
             changes.draft.category = kind if sure >= LIKELY else "other"
@@ -166,10 +163,9 @@ _IS_IN_IT = (
 _ENOUGH = {"paid": 0.8, "missed": 0.8}
 
 
-def check(told: Told, draft: Draft, state: dict, around: Around) -> tuple[Told, bool]:
+def check(told: Told, draft: Draft, state: dict, around: Around) -> Told:
     """Leaves out what the speaker didn't say, and puts in the friends that 105B missed. What's still
-    missing after that gets asked. Also whether somebody was lost: a friend it wrote who wasn't named, so
-    somebody else probably was."""
+    missing after that gets asked."""
     named = [*told.people, *told.not_in, *([told.paid_by] if told.paid_by else [])]
     here = [person.name for person in draft.people if person.id != ME]
     names = {name.casefold(): name for name in (*named, *here, *around.friends)}
@@ -192,7 +188,7 @@ def check(told: Told, draft: Draft, state: dict, around: Around) -> tuple[Told, 
     payer = max(range(len(names) + 1), key=lambda n: chance[f"paid {n}"])
     kept.paid_by = ["Me", *names][payer] if chance[f"paid {payer}"] >= _ENOUGH["paid"] else None
 
-    said, lost = state["speaker_said"], False
+    said = state["speaker_said"]
     heard = {name.casefold() for name in told.people}
     out = {name.casefold() for name in kept.not_in}
     kept.people = [name for name in told.people if name.casefold() in ("me", *_EVERYONE)]
@@ -204,10 +200,29 @@ def check(told: Told, draft: Draft, state: dict, around: Around) -> tuple[Told, 
             in_it = in_it and _as_said(name, said) is None  # "Abhi" was heard, and that isn't Abhishek yet
         if name.casefold() in heard and name in around.friends and name not in here:
             as_said = _as_said(name, said)
-            name, in_it, lost = as_said or name, in_it or bool(as_said), lost or not (in_it or as_said)
+            name, in_it = as_said or name, in_it or bool(as_said)
         if in_it and name.casefold() not in out:
             kept.people.append(name)
-    return kept, lost
+    return kept
+
+
+def spelt_like_friends(told: Told, said: str, around: Around) -> Told:
+    """Names said in another script come back in English letters, and राहुल may not be spelt the way Rahul
+    is in the list. A name that was in English letters already stays exactly as it is."""
+    words = {word.casefold() for word in re.findall(r"[A-Za-z]+", said)}
+
+    def spelt(name: str) -> str:
+        if not name.strip() or name.casefold().split()[0] in words:
+            return name
+        same = [friend for friend in around.friends if sound_alike(friend, name)]
+        return same[0] if len(same) == 1 else name
+
+    told = told.model_copy(deep=True)
+    told.people, told.not_in = [spelt(name) for name in told.people], [spelt(name) for name in told.not_in]
+    told.paid_by = spelt(told.paid_by) if told.paid_by else None
+    for share in told.shares:
+        share.people = [spelt(name) for name in share.people]
+    return told
 
 
 def _as_said(name: str, said: str) -> str | None:
