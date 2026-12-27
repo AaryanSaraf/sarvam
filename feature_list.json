@@ -26,7 +26,7 @@
         "feat-001"
       ],
       "status": "in-progress",
-      "evidence": "Android app (app/), 2026-12-27: the dev APK builds on the Mac and runs on a LAVA LXX504 with Android 14. Its test screen draws all ten scripts, regular and bold, mixed in a sentence, and wide amounts. A saved change shows on the phone in under 3s. The app's sound code, run on the Mac with a computer voice, was understood word for word by the server. Its 7 tests and type check pass. Not checked: talking to it on the phone. The real screens aren't started. The website (web/) has all of it, which leaves the Android app to do. 2026-12-27: built, replacing the dark look with a sidebar. ./init.sh live passes, with 77 of 79 sentences right, 11 of them new ones about who paid. In headless Chrome at 390x844, with recorded speech as the microphone and a bill photo as the camera: photo to shares by voice, one tap on the mic, the mic opened again by itself twice, it asked who paid, 20% off, and the shares add up to the total. The canvas's own example gives the canvas's amounts. By hand with the microphone blocked: works. Three real receipts (9, 6 and 5 lines) went straight to the bill in about 8s each. Looked at 320, 360 and 390 wide, on its side, and 1440x800. Checked against ui-ux-pro-max and with axe on 13 screens and sheets: nothing left at 320, 390 or 150% text. At 200% text it works, but the bill has little room. Not checked: a real person's voice, a noisy room, a real phone and its camera, a real screen reader."
+      "evidence": "On the user's phone, 2026-12-27: Scan, reading, check, bill, shares and the forms, in app/src/split and app/src/scan. The sample bill by recorded Hindi with one tap gave the canvas's amounts and saved. A photo from the file picker was read in about 5s. A bill that doesn't add up, seven people with twelve dishes, and 130% text look right. Not checked: a real voice in the microphone, spoken replies, the camera, TalkBack. Earlier: Android app (app/), 2026-12-27: the dev APK builds on the Mac and runs on a LAVA LXX504 with Android 14. Its test screen draws all ten scripts, regular and bold, mixed in a sentence, and wide amounts. A saved change shows on the phone in under 3s. The app's sound code, run on the Mac with a computer voice, was understood word for word by the server. Its 7 tests and type check pass. Not checked: talking to it on the phone. The real screens aren't started. The website (web/) has all of it, which leaves the Android app to do. 2026-12-27: built, replacing the dark look with a sidebar. ./init.sh live passes, with 77 of 79 sentences right, 11 of them new ones about who paid. In headless Chrome at 390x844, with recorded speech as the microphone and a bill photo as the camera: photo to shares by voice, one tap on the mic, the mic opened again by itself twice, it asked who paid, 20% off, and the shares add up to the total. The canvas's own example gives the canvas's amounts. By hand with the microphone blocked: works. Three real receipts (9, 6 and 5 lines) went straight to the bill in about 8s each. Looked at 320, 360 and 390 wide, on its side, and 1440x800. Checked against ui-ux-pro-max and with axe on 13 screens and sheets: nothing left at 320, 390 or 150% text. At 200% text it works, but the bill has little room. Not checked: a real person's voice, a noisy room, a real phone and its camera, a real screen reader."
     },
     {
       "id": "feat-009",
@@ -45,8 +45,8 @@
       "dependencies": [
         "feat-003"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "On the user's phone, 2026-12-27, with recorded Hindi: dishes were highlighted while being said, and faces and amounts landed at the pause, before the microphone closed. Not checked: a real voice."
     },
     {
       "id": "feat-016",
@@ -54,6 +54,26 @@
       "description": "Saving a split makes an expense with each person's share. Friends are remembered by name, with a colour and a portrait they choose. Home shows what you get back or owe, worked out from expenses and payments. Every save can be undone. PLAN.md step 4.",
       "dependencies": [
         "feat-003"
+      ],
+      "status": "in-progress",
+      "evidence": "On the user's phone, 2026-12-27: a bill saved by voice and by the button, and undone from the message. Home comes to the canvas's numbers with its data (tests/test_ledger_api.py). Portraits, a friend's page and marking as paid. Not checked on the phone: changing or removing something saved, and a saved bill opening on its shares, which was fixed after the phone locked."
+    },
+    {
+      "id": "feat-017",
+      "name": "Accounts and shared expenses",
+      "description": "Account setup with a username and an optional UPI ID, with Google sign-in or skipping it. Adding and inviting friends. New people and close names are marked in the summary, with a tap to match or invite. Once connected, both people see the same expense, the older ones too. PLAN.md step 4a.",
+      "dependencies": [
+        "feat-016"
+      ],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-018",
+      "name": "Settings and dark mode",
+      "description": "Username, picture, UPI ID, spoken replies, theme, connected friends, deleting my data and a privacy note. Light and dark on every screen. PLAN.md step 4b.",
+      "dependencies": [
+        "feat-017"
       ],
       "status": "not-started",
       "evidence": ""
@@ -65,8 +85,8 @@
       "dependencies": [
         "feat-016"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "37 of 37 told expenses right against the real Sarvam. On the user's phone, 2026-12-27: the cab in Tamil, recorded and typed, then \"Karan was there too\" by voice. Not checked: a real voice."
     },
     {
       "id": "feat-011",
@@ -75,14 +95,25 @@
       "dependencies": [
         "feat-004"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "By voice, 14 of 14 paybacks and 8 of 8 new groups right against the real Sarvam. On the user's phone, 2026-12-27: groups, settling up, a payback, a new group by typing and by hand, and a link up to the share sheet. The pay page was looked at in a browser. Not checked: paying from a UPI app, scanning the QR code."
     },
     {
       "id": "feat-007",
       "name": "Ask it",
       "description": "A spoken question about a friend or a group gets the right number, spoken back, with the expenses behind it on screen. PLAN.md step 7.",
       "dependencies": [
+        "feat-011"
+      ],
+      "status": "in-progress",
+      "evidence": "135 of 136 sentences on Home understood by the real Sarvam, questions among them. On the user's phone, 2026-12-27: a typed question inside a group showed the canvas's screen. Not checked: hearing the answer."
+    },
+    {
+      "id": "feat-019",
+      "name": "Code quality review",
+      "description": "thermo-nuclear-code-quality-review run on the whole project once the other changes are in. What it finds is fixed or written down, with behaviour unchanged. Then every test again, live ones included. PLAN.md step 7a.",
+      "dependencies": [
+        "feat-018",
         "feat-011"
       ],
       "status": "not-started",

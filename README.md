@@ -57,7 +57,9 @@ Open http://localhost:5173.
 
 The app is in `app/`, built with [Expo](https://docs.expo.dev). You need Java 17, Google's [Android command line tools](https://developer.android.com/studio#command-line-tools-only), and an Android phone with USB debugging on.
 
-With the phone plugged in and the server on port 8000:
+The app talks to `localhost:8000` unless `app/.env` says otherwise, for example `EXPO_PUBLIC_SERVER=https://your-server`. `adb reverse` lets the phone reach the Mac's `localhost`, so skip it if you use a server that's online.
+
+With the phone plugged in:
 
 ```bash
 npm --prefix app install
@@ -65,7 +67,7 @@ npm --prefix app install
 npm --prefix app run android
 ```
 
-The first build is slow. After that, `npm --prefix app start` is enough, and saving a file updates the phone. Build again only when you add a native library or change `app/app.json`. If Java 17 isn't from Apple silicon Homebrew, set `PAISAY_JAVA` to its folder.
+The first build is slow. After that, run `npm --prefix app start` and press `a`. Saving a file updates the phone. Build again only when you add a native library or change `app/app.json`. If Java 17 isn't from Apple silicon Homebrew, set `PAISAY_JAVA` to its folder.
 
 ## Test it
 

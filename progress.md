@@ -5,16 +5,40 @@
 
 ## Current State
 
-- **Active feature:** feat-003, the new look for splitting a bill, plus who paid. The server and the website have all of it. The Android app in `app/` is what's left, now that the user has decided PaiSay is an Android app. Its dev APK builds on the Mac and runs on the user's phone, with one test screen for fonts and live voice. The fonts pass. Voice waits for the user to talk to it, then the real screens replace the test screen.
-- **The plan changed on 2026-12-27.** PaiSay is now a bill splitter you talk to, on the lines of Splitfast. `PLAN.md` is rewritten around the [design canvas](https://claude.ai/artifact/PzJpkveQYV14rMbXNxjw7b), which the user chose. Tracking your own spending is parked.
-- **Waiting for the user:** trying it (feat-014 and feat-003), and Railway.
-- **Works now, on the website:** it opens on scanning a bill, and goes through the bill to everyone's share, all by voice or all by hand. Also guest ledgers, a health check, and the container. The old Home, sidebar and sample numbers are gone.
+- **What the user asked for, 2026-12-27:** every screen and flow on the canvas, in the Android app. **They're all written, and run on the user's phone.** `app/index.ts` opens the real app, and the test screen is gone. All of it is uncommitted.
+- **Where they are:** `app/src/home/` (Home, what its mic brings back, a friend, marking as paid, You), `split/` (reading, check, bill, shares, "Check this", and the forms for fixing things by hand), `scan/`, `group/` (a group, its form, settling up). `HomeTalk.tsx` is Home's microphone, with any screen above it.
+- **The live server runs old code,** and `app/.env` points at it, so the new app doesn't work with it. Use the Mac's server over USB, or a deploy the user has agreed to: `uv run alembic upgrade head`, `uv run uvicorn server.main:app --port 8000`, `adb reverse tcp:8000 tcp:8000`, and `EXPO_PUBLIC_SERVER=http://localhost:8000 npm --prefix app start`. The Mac's own database has the migration.
+- **The website stays** until the user has tried the app.
+
+### Tried on the phone, 2026-12-27
+
+LAVA LXX504, 360x800, against the Mac's server and the real Sarvam. The user was asleep next to it, so nothing used its microphone, speaker or camera.
+
+- **By recorded voice,** with a file in place of the microphone and silence in place of the speaker (a temporary patch, taken out again). One tap split the sample bill in Hindi: live words, dishes highlighted, faces landing before the microphone closed, 20% off, who paid, and "हाँ, सेव कर दो" saved it. The amounts are the canvas's. In Tamil: the cab for ₹630, then "Karan was there too".
+- **By typing:** the same bill, the cab in Tamil, a question, a payback, a new group. Undo after saving a bill works.
+- **By hand:** portrait and settings, a group, marking as paid, a UPI link up to Android's share sheet, a bill photo from the file picker (about 5s), a bill that doesn't add up, seven people and twelve dishes, and 130% text.
+- **The pay page,** in a browser at 375 wide.
+
+**Not checked:** a real voice in the phone's microphone, spoken replies and the black wave moving with them, the camera, PDFs, paying from a UPI app, and TalkBack. The phone locked before these could be tried on it: changing or removing something already saved, and the fix that opens a saved bill on everyone's shares.
+
+### Next
+
+1. The user tries it: talking to it, and scanning with the camera.
+2. Commit, and deploy the new server. Both need the user's OK.
+3. The release APK, against the live server.
+
+### Home's live results, 2026-12-27
+
+`tests/live/test_home.py`: 8 of 8 tests pass. 37 of 37 told expenses, and 135 of 136 sentences on Home. The miss: "मैंने Tara को wifi के 150 दे दिए" is taken for an expense, not paying Tara back.
+
+Known gap: "I settled everything with Priya" when it's Priya who owes says you don't owe her anything.
 
 ## Instant Split: live results
 
 | What | Result on 2026-12-26 and 27 |
 | --- | --- |
 | `./init.sh live` | Passes, with who paid added. 77 of 79 sentences, half of them within 0.5s, slowest 1.1s. Both misses asked a question, and neither gave a wrong split: "naan maine do khaye, un dono ne ek ek", and "Priya paid 1500, there was some Zomato offer". |
+| `./init.sh live`, later on 2026-12-27 with everything on the server | Passes. 79 of 80 sentences, half within 0.6s, slowest 1.3s. The miss asked a question: "naan maine do khaye, un dono ne ek ek" |
 | The same, on the code before quantities were reworked | 59 of 60. Missed "Rahul ate 60 percent of the biryani and I had the rest" |
 | Sentences not seen before, on three real bills | 67 of 73 right the first time (21/25, 24/24, 22/24) |
 | Real receipt photos | 198 of the 201 that list dishes add up. About 4s each |
@@ -94,7 +118,7 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 
 - **Splitfast's flow, our own look, drawings and code.** The user's choice on 2026-12-27, replacing the look based on Rupya. Splitfast's terms forbid copying it, so its frames stay out of this repo.
 - **Nothing to tap in "who had what".** The user's rule, 2026-12-27. Tapping a dish to fix it by hand stays as a fallback.
-- **One phone, light theme, phone layout** in this version. `PLAN.md` lists what's parked.
+- **Phone layout only** in this version. Accounts, expenses shared between friends' phones, and dark mode came back into the plan on 2026-12-27, the user's choice. `PLAN.md` has them under "Accounts and friends", and lists what's parked.
 - **FastAPI and React, not one language.** Sarvam's Python SDK covers all five products we use.
 - **Postgres on port 5433,** so it doesn't clash with one already on 5432.
 - **One spending limit: Rs 300 a day in total, on before the APK is shared.** The user's choice on 2026-12-27, replacing "none for now" from earlier that day. No limit on scans or spoken sentences for each person. Until it's on, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
@@ -129,6 +153,11 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 - Phones have no hover. Anything that can be pressed needs an `active:` style.
 - Check large text with Chrome's own font size setting (`Page.setFontSizes`). Setting it on `<html>` skips the media queries.
 - Mute any browser used for testing: PaiSay talks.
+- In React Native, `bottom: "100%"` did nothing here, because the parent's height comes from its content. Use a negative `top`.
+- Screens placed with `absoluteFill` ignore their parent's padding, so a `KeyboardAvoidingView` needs a plain view between it and them.
+- `minimumFontScale` wasn't kept to on Android: long names shrank until nobody could read them.
+- Android says a permission is blocked when its question was only closed. Ask again before sending anyone to settings.
+- Metro doesn't notice edits when `CI=1` is set.
 
 ## Notes for the Next Session
 
