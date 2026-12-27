@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { before, onDay, today } from "../days";
+import { useInvite } from "../invite";
+import { attempt } from "../ledger";
 import { forField, rupees, toPaise } from "../money";
 import { called, lineNames } from "../names";
-import { type Category, type Draft, type Extra, type ExtraKind, getHome, type Group, type Item, newId, type Person, type View as Split } from "../server";
+import { addFriend, type Category, type Draft, type Extra, type ExtraKind, getHome, type Group, type Item, newId, type Person, type View as Split } from "../server";
 import { color } from "../tokens";
+import { QuietButton } from "../ui/buttons";
 import { Choice, Field, NEEDS_AMOUNT, PickFace, Pill, Remove, WhoHadIt } from "../ui/forms";
 import { type Saving, Sheet } from "../ui/Sheet";
 import { categoryNames } from "../ui/Tile";
+import { useToast } from "../ui/Toast";
 import { Amount, Words } from "../ui/Words";
 import { show, step, takeOff } from "../units";
 import type { Opened } from "./Bill";
@@ -241,6 +245,8 @@ function AmountSheet({ view, which, onSave, onClose }: Props & { which: "total" 
 function PersonSheet({ view, person, onSave, onClose }: Props & { person?: Person }) {
   const { draft, sums } = view;
   const id = person?.id ?? newId("p", draft.people);
+  const invite = useInvite();
+  const toast = useToast();
   const [name, setName] = useState(person?.name ?? "");
   const [face, setFace] = useState(person?.face ?? null);
   const [checked, setChecked] = useState(false);
@@ -257,6 +263,17 @@ function PersonSheet({ view, person, onSave, onClose }: Props & { person?: Perso
     // Without a bill, whoever is there has a part in it
     const items = person || !draft.no_bill ? draft.items : draft.items.map((item) => ({ ...item, had: step(item.had, id, 1, item.quantity) }));
     return onSave({ ...draft, people, items });
+  }
+
+  /** Somebody new has to be a friend first, for the link to be theirs. */
+  async function inviteThem() {
+    if (!person) return;
+    let friend = person.friend;
+    const wrong = await attempt(async () => {
+      friend ??= (await addFriend(person.name, person.face)).id;
+    });
+    if (friend) await invite({ friend });
+    else toast({ text: wrong });
   }
 
   function remove() {
@@ -294,7 +311,12 @@ function PersonSheet({ view, person, onSave, onClose }: Props & { person?: Perso
       <Field label="Name" value={name} onChange={setName} maxLength={30} autoCapitalize="words" autoFocus={!person} problem={checked ? problem : undefined} />
       <PickFace person={{ id, name: name.trim() || "?", colour: person?.colour }} face={face} onPick={setFace} />
       {person && person.id !== "me" && (
-        <View style={{ marginTop: 20 }}>
+        <View style={{ marginTop: 20, alignItems: "flex-start", gap: 12 }}>
+          {view.knows[person.id] !== "connected" && (
+            <QuietButton icon="share-2" onPress={inviteThem}>
+              {`Invite ${called(person)} to PaiSay`}
+            </QuietButton>
+          )}
           <Remove onRemove={remove}>{`Take ${called(person)} out of this split`}</Remove>
         </View>
       )}

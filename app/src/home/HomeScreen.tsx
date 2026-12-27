@@ -16,6 +16,7 @@ import { Land } from "../ui/moves";
 import { useToast } from "../ui/Toast";
 import { Amount, fitted, Words } from "../ui/Words";
 import { GroupSheet } from "../group/GroupSheet";
+import { FriendSheet } from "./FriendSheet";
 import { HomeTalk } from "./HomeTalk";
 import { YouSheet } from "./YouSheet";
 
@@ -26,7 +27,7 @@ export function HomeScreen() {
   const nav = useNav();
   const { value: home, problem, reload } = useLoaded(loadHome);
   const [tab, setTab] = useState<Tab>("friends");
-  const [open, setOpen] = useState<"you" | "group">();
+  const [open, setOpen] = useState<"you" | "group" | "friend">();
   useStatusBar("dark");
 
   const friends = home?.friends ?? [];
@@ -41,7 +42,8 @@ export function HomeScreen() {
         open === "you" && home ? (
           <YouSheet me={home.me} onClose={close} />
         ) : (
-          open === "group" && <GroupSheet friends={friends} onSaved={(id) => nav.push({ screen: "group", id })} onClose={close} />
+          (open === "group" && <GroupSheet friends={friends.filter((one) => one.mine)} onSaved={(id) => nav.push({ screen: "group", id })} onClose={close} />) ||
+          (open === "friend" && <FriendSheet onSaved={(id) => nav.push({ screen: "friend", id })} onClose={close} />)
         )
       }
     >
@@ -69,7 +71,7 @@ export function HomeScreen() {
                 </View>
               )
             ) : isEmpty ? (
-              <Empty unfinished={<Unfinished home={home} />} />
+              <Empty unfinished={<Unfinished home={home} />} onAdd={() => setOpen("friend")} />
             ) : (
               <>
                 {tab === "friends" && <Total home={home} />}
@@ -83,6 +85,11 @@ export function HomeScreen() {
                     {friends.map((friend) => (
                       <FriendLine key={friend.id} friend={friend} onPress={() => nav.push({ screen: "friend", id: friend.id })} />
                     ))}
+                    <View style={{ alignItems: "flex-start", marginTop: 16 }}>
+                      <QuietButton icon="plus" onPress={() => setOpen("friend")}>
+                        Add a friend
+                      </QuietButton>
+                    </View>
                   </>
                 ) : (
                   <Groups groups={home.groups} onOpen={(id) => nav.push({ screen: "group", id })} onNew={() => setOpen("group")} />
@@ -181,7 +188,7 @@ function Groups({ groups, onOpen, onNew }: { groups: GroupRow[]; onOpen: (id: st
   const height = (each * 191) / 165;
   return (
     <View style={styles.groups}>
-      {groups.map(({ id, name, cover, people, balance }) => {
+      {groups.map(({ id, name, cover, by, people, balance }) => {
         const about = balance > 0 ? "you get back" : balance < 0 ? "you owe" : "";
         const count = `${people} ${people === 1 ? "person" : "people"}`;
         return (
@@ -191,7 +198,7 @@ function Groups({ groups, onOpen, onNew }: { groups: GroupRow[]; onOpen: (id: st
               {balance ? rupees(Math.abs(balance)) : "All settled"}
             </Amount>
             <Words size={15} line={20} tone={color.muted}>
-              {about ? `${count}, ${about}` : count}
+              {[count, about, by && `${by}’s`].filter(Boolean).join(", ")}
             </Words>
           </Press>
         );
@@ -218,7 +225,7 @@ const example = [
 ] as const;
 
 /** The first time: what this app does, shown on a bill without words. */
-function Empty({ unfinished }: { unfinished: ReactNode }) {
+function Empty({ unfinished, onAdd }: { unfinished: ReactNode; onAdd: () => void }) {
   const nav = useNav();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -259,6 +266,9 @@ function Empty({ unfinished }: { unfinished: ReactNode }) {
       <View style={{ alignItems: "center", gap: 12 }}>
         <QuietButton onPress={trySample} disabled={busy}>
           Try it on a sample bill
+        </QuietButton>
+        <QuietButton icon="plus" onPress={onAdd}>
+          Add a friend
         </QuietButton>
       </View>
       {unfinished}

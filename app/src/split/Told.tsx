@@ -12,8 +12,10 @@ import { Land, Marked } from "../ui/moves";
 import { Tile } from "../ui/Tile";
 import { Amount, fitted, Words } from "../ui/Words";
 import type { Opened } from "./Bill";
+import { Hint } from "./Hint";
+import type { Newcomers } from "./Shares";
 
-type Props = {
+type Props = Newcomers & {
   draft: Draft;
   sums: Sums;
   day: string;
@@ -22,11 +24,13 @@ type Props = {
   /** Everyone's amounts before the last correction, shown struck through next to the new ones. */
   was?: Sums;
   onOpen: (opened: Opened) => void;
+  /** A friend added it, so it can't be changed here. */
+  isTheirs?: boolean;
   children?: ReactNode;
 };
 
 /** An expense without a bill, to check before it's saved. */
-export function Told({ draft, sums, day, group, marked, was, onOpen, children }: Props) {
+export function Told({ draft, sums, day, group, marked, was, knows, alike, onPick, onOpen, isTheirs, children }: Props) {
   const { width } = useWindowDimensions();
   const [item] = draft.items;
   const total = rupees(sums.total);
@@ -40,7 +44,7 @@ export function Told({ draft, sums, day, group, marked, was, onOpen, children }:
   return (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 80 }}>
       <View style={styles.card}>
-        <Row onPress={() => onOpen({ what: "told" })} label={`${item?.name ?? "Expense"}, ${about}, ${total}. Change it`} style={styles.head}>
+        <Row onPress={() => onOpen({ what: "told" })} label={`${item?.name ?? "Expense"}, ${about}, ${total}${isTheirs ? "" : ". Change it"}`} style={styles.head}>
           <Tile category={draft.category} size={44} />
           <View style={{ flex: 1 }}>
             <Marked on={isRenamed}>
@@ -73,6 +77,11 @@ export function Told({ draft, sums, day, group, marked, was, onOpen, children }:
                       {called(person)}
                     </Words>
                   </Marked>
+                  {knows[person.id] === "new" && (
+                    <Words size={15} line={20} weight={600}>
+                      Not in your friends yet
+                    </Words>
+                  )}
                 </View>
                 {old !== undefined && old !== amount && old > 0 && (
                   <Amount struck tone={color.muted} accessibilityLabel={`It was ${rupees(old)}`}>
@@ -81,13 +90,14 @@ export function Told({ draft, sums, day, group, marked, was, onOpen, children }:
                 )}
                 <Amount size={20}>{rupees(amount)}</Amount>
               </Row>
+              <Hint friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
             </View>
           );
         })}
       </View>
       <View style={styles.more}>
-        <QuietButton onPress={() => onOpen({ what: "person" })}>Add someone</QuietButton>
-        {item && draft.people.length > 1 && <QuietButton onPress={() => onOpen({ what: "item", id: item.id })}>Change the parts</QuietButton>}
+        {!isTheirs && <QuietButton onPress={() => onOpen({ what: "person" })}>Add someone</QuietButton>}
+        {!isTheirs && item && draft.people.length > 1 && <QuietButton onPress={() => onOpen({ what: "item", id: item.id })}>Change the parts</QuietButton>}
         {!payer && draft.people.length > 1 && <QuietButton onPress={() => onOpen({ what: "payer" })}>Who paid?</QuietButton>}
         {children}
       </View>

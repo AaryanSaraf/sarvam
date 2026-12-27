@@ -3,15 +3,23 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 
 import { rupees } from "../money";
 import { called, whatChanged, whatTheyHad } from "../names";
-import type { Draft, Sums } from "../server";
+import type { Draft, Friend, Sums, View as Split } from "../server";
 import { color } from "../tokens";
 import { QuietButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
 import { Amount, fitted, Words } from "../ui/Words";
 import type { Opened } from "./Bill";
+import { Hint } from "./Hint";
+
+export type Newcomers = {
+  knows: Split["knows"];
+  /** Friends that somebody new could be. */
+  alike: Record<string, Friend[]>;
+  onPick: (person: string, friend: Friend) => void;
+};
 
 /** What each person had, and what that comes to. */
-export function Shares({ draft, sums, onOpen, onBack, children }: { draft: Draft; sums: Sums; onOpen: (opened: Opened) => void; onBack: () => void; children?: ReactNode }) {
+export function Shares({ draft, sums, knows, alike, onPick, onOpen, onBack, children }: Newcomers & { draft: Draft; sums: Sums; onOpen: (opened: Opened) => void; onBack: () => void; children?: ReactNode }) {
   const { width } = useWindowDimensions();
   const amounts = Object.fromEntries(sums.people.map((person) => [person.id, person.amount]));
   const billed = draft.total ?? sums.lines_total;
@@ -37,7 +45,8 @@ export function Shares({ draft, sums, onOpen, onBack, children }: { draft: Draft
       </Amount>
       <View style={styles.list}>
         {draft.people.map((person) => (
-          <Row key={person.id} onPress={() => onOpen({ what: "person", id: person.id })} style={styles.row}>
+          <View key={person.id} style={styles.line}>
+          <Row onPress={() => onOpen({ what: "person", id: person.id })} style={styles.row}>
             <Face person={person} size={48} />
             <View style={{ flex: 1 }}>
               <Words size={19} line={24} weight={600}>
@@ -46,11 +55,18 @@ export function Shares({ draft, sums, onOpen, onBack, children }: { draft: Draft
               <Words size={15} line={20} tone={color.muted}>
                 {[whatTheyHad(person.id, draft) || "Nothing on the bill", person.id === draft.paid_by ? "paid the bill" : ""].filter(Boolean).join(", ")}
               </Words>
+              {knows[person.id] === "new" && (
+                <Words size={15} line={20} weight={600}>
+                  Not in your friends yet
+                </Words>
+              )}
             </View>
             <Amount size={22} line={28}>
               {rupees(amounts[person.id] ?? 0)}
             </Amount>
           </Row>
+          <Hint friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
+          </View>
         ))}
       </View>
       <View style={styles.more}>
@@ -64,6 +80,7 @@ export function Shares({ draft, sums, onOpen, onBack, children }: { draft: Draft
 
 const styles = StyleSheet.create({
   list: { marginTop: 10, borderTopWidth: 1, borderColor: color.line },
-  row: { minHeight: 74, gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line },
+  line: { borderBottomWidth: 1, borderColor: color.line },
+  row: { minHeight: 74, gap: 14, paddingVertical: 12 },
   more: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 18 },
 });

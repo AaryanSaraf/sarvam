@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 
+import { UpiField } from "../account/UpiField";
 import { attempt, ledgerChanged } from "../ledger";
 import { changeMe, type Me } from "../server";
 import { changeSettings, useSettings } from "../settings";
@@ -32,21 +33,11 @@ export function YouSheet({ me, why, onSaved, onClose }: { me: Me; why?: string; 
     <Sheet title="You" onSave={save} onClose={onClose}>
       {why && <Words style={{ marginBottom: 18 }}>{why}</Words>}
       <View style={{ gap: 18 }}>
-        <Field label="Your name" value={name} onChange={setName} maxLength={30} autoCapitalize="words" problem={missing && !name.trim() ? "Enter your name" : undefined} />
-        <Field
-          label="UPI ID"
-          value={upiId}
-          onChange={setUpiId}
-          maxLength={100}
-          keyboard="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          placeholder="name@bank"
-          problem={missing && !upiId.trim() ? "Enter your UPI ID, like name@bank" : undefined}
-        />
+        <Field label="Username" value={name} onChange={setName} maxLength={30} autoCapitalize="words" problem={missing && !name.trim() ? "Enter a username" : undefined} />
+        <UpiField value={upiId} onChange={setUpiId} problem={missing && !upiId.trim() ? "Enter your UPI ID, like name@bank" : undefined} />
       </View>
       <Words size={15} line={21} tone={color.muted} style={{ marginTop: 8 }}>
-        Friends see your name and UPI ID on the payment links you send.
+        Connected friends see your username on what you share. Your UPI ID is on the payment links you send.
       </Words>
       <PickFace person={{ id: "me", name: name.trim() || "You", colour: 1 }} face={face} onPick={setFace} />
       <Choice
@@ -57,7 +48,7 @@ export function YouSheet({ me, why, onSaved, onClose }: { me: Me; why?: string; 
         onChange={(how) => changeSettings({ muted: how === "shown" })}
       />
       <Words size={15} line={21} tone={color.muted} style={{ marginTop: 20 }}>
-        There’s no account yet. If you uninstall PaiSay or clear its data, you lose what’s saved here.
+        This account is only on this phone for now. If you uninstall PaiSay or clear its data, you can’t get back into it.
       </Words>
     </Sheet>
   );

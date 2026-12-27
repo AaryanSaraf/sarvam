@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { KeyboardAvoidingView, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { InviteScreen } from "./account/InviteScreen";
+import { WelcomeScreen } from "./account/WelcomeScreen";
 import { GroupScreen } from "./group/GroupScreen";
 import { SettleScreen } from "./group/SettleScreen";
 import { FriendScreen } from "./home/FriendScreen";
@@ -10,6 +12,7 @@ import { HomeScreen } from "./home/HomeScreen";
 import { type Route, Screens } from "./nav";
 import { forgetPhotos } from "./scan/photo";
 import { ScanScreen } from "./scan/ScanScreen";
+import { settingsNow } from "./settings";
 import { SplitScreen } from "./split/SplitScreen";
 import { color } from "./tokens";
 import { Toasts } from "./ui/Toast";
@@ -23,7 +26,7 @@ export function App() {
         {/* The screens lie on top of each other, so they only make room for the keyboard inside something that does */}
         <View style={{ flex: 1 }}>
           <Toasts>
-            <Screens first={{ screen: "home" }}>{shown}</Screens>
+            <Screens first={{ screen: settingsNow().welcomed ? "home" : "welcome" }}>{shown}</Screens>
           </Toasts>
         </View>
       </KeyboardAvoidingView>
@@ -33,6 +36,10 @@ export function App() {
 
 function shown(route: Route) {
   switch (route.screen) {
+    case "welcome":
+      return <WelcomeScreen />;
+    case "invite":
+      return <InviteScreen token={route.token} />;
     case "home":
       return <HomeScreen />;
     case "scan":

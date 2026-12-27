@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
 
+import { useInvite } from "../invite";
 import { attempt, ledgerChanged } from "../ledger";
 import { changeGroup, type Friend, type GroupPage, makeGroup, removeGroup } from "../server";
 import { color } from "../tokens";
+import { QuietButton } from "../ui/buttons";
 import { AddName, Choice, Field, Pill, Remove } from "../ui/forms";
 import type { Cover } from "../ui/Khata";
 import { Sheet } from "../ui/Sheet";
@@ -20,6 +22,7 @@ type Props = {
 
 /** A group's name, cover and who's in it. */
 export function GroupSheet({ group, friends, onSaved, onRemoved, onClose }: Props) {
+  const invite = useInvite();
   const [name, setName] = useState(group?.name ?? "");
   const [cover, setCover] = useState<Cover | "">(group?.cover ?? "");
   const [inside, setInside] = useState(group?.members.map((one) => one.id) ?? []);
@@ -89,6 +92,16 @@ export function GroupSheet({ group, friends, onSaved, onRemoved, onClose }: Prop
           )}
         </View>
         <Choice<Cover | ""> label="Cover" options={{ ...(group ? {} : { "": "Any" }), red: "Red", blue: "Blue", green: "Green" }} value={cover} onChange={setCover} />
+        {group?.members.some((one) => !one.on_paisay) && (
+          <View style={{ alignItems: "flex-start", gap: 8 }}>
+            <QuietButton icon="share-2" onPress={() => invite({ group: group.id })}>
+              Invite the group
+            </QuietButton>
+            <Words size={15} line={21} tone={color.muted}>
+              One link for everyone. Each person picks their own name.
+            </Words>
+          </View>
+        )}
         {group && (
           <Remove
             onRemove={() =>

@@ -26,7 +26,8 @@ export function Press({ label, onPress, disabled, style, children, selected, rol
       accessibilityLabel={label}
       accessibilityState={{ disabled, selected, checked: role === "switch" || role === "checkbox" ? selected : undefined }}
       disabled={disabled}
-      onPress={onPress}
+      // Without the press itself, which "back" would take as its own argument
+      onPress={() => onPress()}
       onPressIn={() => to(0.95)}
       onPressOut={() => to(1)}
       hitSlop={6}
@@ -102,7 +103,7 @@ export function Row({ onPress, label, style, children }: { onPress: () => void; 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => onPress()}
       style={({ pressed }) => [styles.row, style, pressed && { backgroundColor: color.raised }]}
     >
       {children}

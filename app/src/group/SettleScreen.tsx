@@ -32,10 +32,10 @@ export function SettleScreen({ group: id }: { group: string }) {
   const payer = members.find((one) => transfers.some(({ by }) => by === one.id));
   return (
     <HomeTalk
-      group={id}
+      group={group.by ? undefined : id}
       known={members}
-      hint={payer ? `Try “${payer.name} ने पूरे पैसे दे दिए”` : "Try “dinner के 1,200, मैंने दिए”"}
-      example={`${payer?.name ?? "Rahul"} paid everything back`}
+      hint={payer ? `Try “${payer.called} ने पूरे पैसे दे दिए”` : "Try “dinner के 1,200, मैंने दिए”"}
+      example={`${payer?.called ?? "Rahul"} paid everything back`}
       sheet={due && <PaySheet due={due} onClose={() => setDue(undefined)} />}
     >
       {(remind) => (

@@ -1,13 +1,16 @@
 import { setStatusBarStyle } from "expo-status-bar";
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, BackHandler, Easing, StyleSheet, useWindowDimensions } from "react-native";
 
+import { useInviteLinks } from "./invite";
 import type { View as Split } from "./server";
 import { color } from "./tokens";
 import { useCalm } from "./ui/calm";
 
 export type Route =
+  | { screen: "welcome" }
   | { screen: "home" }
+  | { screen: "invite"; token: string }
   /** For a group, everyone in it is at the table from the start. */
   | { screen: "scan"; group?: string }
   /** `first` is the split as the last screen had it. `speak` says its reply out loud and goes on from there. */
@@ -67,6 +70,8 @@ export function Screens({ first, children }: { first: Route; children: (route: R
     }),
     [],
   );
+
+  useInviteLinks(useCallback((token) => nav.push({ screen: "invite", token }), [nav]));
 
   const depth = useRef(placed.length);
   depth.current = placed.length;

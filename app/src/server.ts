@@ -53,7 +53,8 @@ export type Sums = {
   extras: Line[];
 };
 export type Topic = "unclear" | "same" | "start" | "amount" | "people" | "over" | "left" | "paid" | "payer" | "done" | "saved";
-export type Group = { id: string; name: string; cover: Cover };
+/** `by` is whose it is, when it's a friend's. Then only they can change it. */
+export type Group = { id: string; name: string; cover: Cover; by: string | null };
 export type View = {
   id: string;
   version: number;
@@ -69,12 +70,26 @@ export type View = {
   group: Group | null;
   /** "changed" when it's different from what was saved, which still counts. */
   saved: "no" | "changed" | "yes";
+  /** The friend who added it, when it wasn't them. Then only that friend can change it. */
+  by: string | null;
+  /** Everyone else on it. Someone new becomes a friend when it's saved. */
+  knows: Record<string, "new" | "friend" | "connected">;
 };
 /** The split as it would be if they stopped talking now. */
 export type Preview = { draft: Draft; sums: Sums; changed: string[] };
 
 /* The shapes in server/ledger. */
-export type Friend = { id: string; name: string; colour: number; face: FaceName | null };
+export type Friend = {
+  id: string;
+  name: string;
+  /** What they call this friend, who may have chosen another username. */
+  called: string;
+  colour: number;
+  face: FaceName | null;
+  on_paisay: boolean;
+  /** In their own list. The others only share an expense with them. */
+  mine: boolean;
+};
 export type FriendRow = Friend & { balance: number; about: string };
 export type GroupRow = Group & { people: number; balance: number };
 export type Me = { name: string | null; face: FaceName | null; upi_id: string | null };
@@ -125,6 +140,15 @@ export type HomeReply = {
   group: { name: string; cover: Cover; people: { name: string; friend: Friend | null; colour: number }[] } | null;
   remind: { friend: string; group: string | null } | null;
   saved: { kind: "payment" | "group" | "split"; id: string } | null;
+};
+
+export type Invite = {
+  by: string;
+  face: FaceName | null;
+  group: string | null;
+  names: { id: string; name: string; colour: number; face: FaceName | null; taken: boolean }[];
+  /** Friends they have already who may be the one who sent it. */
+  could_be: { id: string; name: string; colour: number; face: FaceName | null }[];
 };
 
 /** Something went wrong, in words to show the person. */
@@ -184,6 +208,8 @@ export const changeSplit = (view: View, draft: Draft, stage: "check" | "split") 
 export const keepSplit = (view: View) => send<View>(`/splits/${view.id}/save`, "POST", { version: view.version });
 export const unkeepSplit = (id: string) => send<View>(`/splits/${id}/unsave`, "POST");
 export const removeSplit = (id: string) => send<void>(`/splits/${id}`, "DELETE");
+/** Friends that the new people on it could be, by their id on the split. */
+export const getAlike = (id: string) => send<Record<string, Friend[]>>(`/splits/${id}/alike`);
 
 // --- Home, friends and groups
 
@@ -195,6 +221,12 @@ export const dropHome = () => send<void>("/home/drop", "POST");
 export const changeMe = (me: Me) => send<Me>("/me", "PUT", me);
 export const getFriend = (id: string) => send<Answer>(`/friends/${id}`);
 export const changeFriend = (id: string, name: string, face: FaceName | null) => send<Friend>(`/friends/${id}`, "PUT", { name, face });
+export const addFriend = (name: string, face: FaceName | null) => send<Friend>("/friends", "POST", { name, face });
+export const disconnect = (friend: string) => send<void>(`/friends/${friend}/account`, "DELETE");
+export const makeInvite = (who: { friend: string } | { group: string }) => send<{ url: string; message: string }>("/invites", "POST", who);
+export const getInvite = (token: string) => send<Invite>(`/invites/${token}`);
+/** `friend` is the name on the invite that's them. `maker` is who sent it, if they had them already. */
+export const takeName = (token: string, friend: string, maker: string | null) => send<{ friend: string }>(`/invites/${token}`, "POST", { friend, maker });
 export const getGroup = (id: string) => send<GroupPage>(`/groups/${id}`);
 export const makeGroup = (edit: GroupEdit) => send<GroupPage>("/groups", "POST", edit);
 export const changeGroup = (id: string, edit: GroupEdit) => send<GroupPage>(`/groups/${id}`, "PUT", edit);

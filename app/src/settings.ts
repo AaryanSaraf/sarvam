@@ -4,10 +4,12 @@ import { useSyncExternalStore } from "react";
 type Settings = {
   /** Replies are only shown, not spoken. */
   muted: boolean;
+  /** They've set up their account, or skipped it. */
+  welcomed: boolean;
 };
 
 const file = () => new File(Paths.document, "settings.json");
-let settings: Settings = { muted: false };
+let settings: Settings = { muted: false, welcomed: false };
 try {
   if (file().exists) settings = { ...settings, ...(JSON.parse(file().textSync()) as Partial<Settings>) };
 } catch {
@@ -15,6 +17,8 @@ try {
 }
 
 const watching = new Set<() => void>();
+
+export const settingsNow = () => settings;
 
 /** Kept on this phone, not on the server. */
 export function useSettings(): Settings {

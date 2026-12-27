@@ -7,7 +7,7 @@ import { rupees } from "../money";
 import { asText } from "../names";
 import { useBack, useNav, useStatusBar } from "../nav";
 import { photos } from "../scan/photo";
-import { removeSplit, type View as Shown, unkeepSplit } from "../server";
+import { type Friend, getAlike, removeSplit, type View as Shown, unkeepSplit } from "../server";
 import { color } from "../tokens";
 import { MainButton, QuietButton, RoundButton } from "../ui/buttons";
 import { Coin } from "../ui/Coin";
@@ -46,6 +46,7 @@ export function SplitScreen({ id, first, speak }: { id: string; first?: Shown; s
       </View>
     );
   if (view.stage === "reading") return <Reading id={id} problem={split.problem} />;
+  if (view.by) return <Theirs view={view} by={view.by} />;
 
   const props = {
     view,
@@ -61,6 +62,51 @@ export function SplitScreen({ id, first, speak }: { id: string; first?: Shown; s
       {opened && before && <Edit view={before} opened={opened} onSave={(draft) => split.edit(draft, before)} onClose={() => setOpened(undefined)} />}
     </View>
   );
+}
+
+/** An expense a friend added. It can be looked at, and only they can change it. */
+function Theirs({ view, by }: { view: Shown; by: string }) {
+  const nav = useNav();
+  const toast = useToast();
+  const { draft, sums } = view;
+  useStatusBar("dark");
+  const props = {
+    draft,
+    sums,
+    knows: {},
+    alike: {},
+    onPick: () => undefined,
+    onOpen: () => toast({ text: `${by} added this, so only ${by} can change it` }),
+    children: (
+      <Words size={15} line={21} tone={color.muted} style={{ flexShrink: 1 }}>
+        {`Added by ${by}. If something’s wrong, ask ${by} to change it.`}
+      </Words>
+    ),
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <Header title={(draft.no_bill ? draft.items[0]?.name : draft.place) || "Bill"} onBack={nav.back} />
+      {draft.no_bill ? <Told {...props} day={view.day} group={view.group?.name ?? ""} marked={[]} isTheirs /> : <Shares {...props} onBack={nav.back} />}
+    </View>
+  );
+}
+
+/** Friends that the new people on it could be. Asked for again when somebody new turns up. */
+function useAlike({ id, draft, knows }: Shown) {
+  const [alike, setAlike] = useState<Record<string, Friend[]>>({});
+  const newcomers = draft.people.filter((person) => knows[person.id] === "new").map((person) => `${person.id} ${person.name}`);
+  const who = newcomers.join();
+  useEffect(() => {
+    setAlike({});
+    if (!who) return;
+    let isGone = false;
+    // It's only a hint, so without an answer there just isn't one
+    getAlike(id).then((found) => !isGone && setAlike(found), () => undefined);
+    return () => {
+      isGone = true;
+    };
+  }, [id, who]);
+  return alike;
 }
 
 /** Only for a bill whose lines don't add up to its total, or that's being typed in. */
@@ -170,6 +216,14 @@ function Conversation({ view, split, onOpen, speak }: Props & { speak?: boolean 
     if (answered) setChosen(undefined);
   }, [answered]);
 
+  const alike = useAlike(view);
+  async function pick(person: string, friend: Friend) {
+    const people = view.draft.people.map((one) => (one.id === person ? { ...one, name: friend.name } : one));
+    const problem = await split.edit({ ...view.draft, people }, view);
+    if (problem) toast({ text: problem });
+  }
+  const newcomers = { knows: view.knows, alike, onPick: pick };
+
   const said = lastReply(view);
   const { draft, sums } = split.preview ?? view;
   // An open microphone that nobody has answered yet leaves everything as it was
@@ -240,6 +294,7 @@ function Conversation({ view, split, onOpen, speak }: Props & { speak?: boolean 
             </Header>
           )}
           <Told
+            {...newcomers}
             draft={draft}
             sums={sums}
             day={draft.day ?? view.day}
@@ -257,7 +312,7 @@ function Conversation({ view, split, onOpen, speak }: Props & { speak?: boolean 
           <Header label="Back to the bill" title={draft.place || "Your bill"} onBack={() => setChosen("bill")}>
             {undo}
           </Header>
-          <Shares draft={draft} sums={sums} onOpen={onOpen} onBack={() => setChosen("bill")}>
+          <Shares {...newcomers} draft={draft} sums={sums} onOpen={onOpen} onBack={() => setChosen("bill")}>
             {after}
           </Shares>
         </>

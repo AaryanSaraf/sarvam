@@ -32,20 +32,28 @@ export function GroupScreen({ id }: { id: string }) {
   if (!group) return <Opening problem={missing ? "This group isn’t here any more." : problem} onBack={nav.back} />;
 
   const { members } = group;
+  const page = (
+    <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <Cover group={group} me={home?.me.face ?? null} onEdit={group.by ? undefined : () => setEditing(true)} />
+      {group.by && (
+        <Words size={15} line={21} tone={color.muted} style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+          {`This is ${group.by}’s group, so only ${group.by} can add to it. You see what you’re part of.`}
+        </Words>
+      )}
+      <Spent group={group} />
+    </ScrollView>
+  );
+  // What's said to the microphone would have to go in the group, and only its owner can add to it
+  if (group.by) return <View style={{ flex: 1 }}>{page}</View>;
   return (
     <HomeTalk
       group={id}
       known={members}
-      hint={group.expenses.length && members[0] ? `Try “${members[0].name} का कितना बाकी है?”` : "Try “dinner के 1,200, मैंने दिए”"}
+      hint={group.expenses.length && members[0] ? `Try “${members[0].called} का कितना बाकी है?”` : "Try “dinner के 1,200, मैंने दिए”"}
       example="Petrol 900, I paid"
-      sheet={editing && <GroupSheet group={group} friends={everyone(home?.friends ?? [], members)} onRemoved={nav.back} onClose={() => setEditing(false)} />}
+      sheet={editing && <GroupSheet group={group} friends={everyone(home?.friends.filter((one) => one.mine) ?? [], members)} onRemoved={nav.back} onClose={() => setEditing(false)} />}
     >
-      {() => (
-        <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-          <Cover group={group} me={home?.me.face ?? null} onEdit={() => setEditing(true)} />
-          <Spent group={group} />
-        </ScrollView>
-      )}
+      {() => page}
     </HomeTalk>
   );
 }
@@ -53,7 +61,7 @@ export function GroupScreen({ id }: { id: string }) {
 /** Friends, with anyone from the group who isn't loaded yet. */
 const everyone = (friends: Friend[], members: Friend[]) => [...friends, ...members.filter((one) => !friends.some(({ id }) => id === one.id))];
 
-function Cover({ group, me, onEdit }: { group: GroupPage; me: Friend["face"]; onEdit: () => void }) {
+function Cover({ group, me, onEdit }: { group: GroupPage; me: Friend["face"]; onEdit?: () => void }) {
   const nav = useNav();
   const { width } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
@@ -72,7 +80,7 @@ function Cover({ group, me, onEdit }: { group: GroupPage; me: Friend["face"]; on
       <Top sides={26}>
         <RoundButton label="Back" icon="chevron-left" onPress={nav.back} back={spine} tone={khata.onCover} />
         <View style={{ flex: 1 }} />
-        <Press label={`${people.length} people. Change the group`} onPress={onEdit} style={{ flexDirection: "row", alignItems: "center", minHeight: 44 }}>
+        <Press label={`${people.length} people${onEdit ? ". Change the group" : ""}`} onPress={onEdit ?? (() => undefined)} style={{ flexDirection: "row", alignItems: "center", minHeight: 44 }}>
           {shown.map((person, i) => (
             <Face key={person.id} person={person} size={34} ring={cover} style={{ marginLeft: i ? -10 : 0 }} />
           ))}
