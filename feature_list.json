@@ -65,8 +65,8 @@
       "dependencies": [
         "feat-016"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "2026-12-27, everything except Google sign-in, which needs a Google Cloud login only the user can make (progress.md says which). Server: 23 tests in tests/test_sharing_api.py, with two and three accounts. They cover: an expense from before connecting shows for the friend with the sign turned round; corrections and paybacks count for both; a group comes to the same from every side; strangers see nothing; a name on an invite is taken once; disconnecting hides it again; deleting an account takes only its own things. Prism's hint for a close name, measured live: 16 of 18 nicknames hinted, 1 of 18 other names hinted for nothing (tests/live/test_names.py). In a browser copy of the app at 390x844, with four test accounts: setting up, skipping it, adding and inviting a friend, opening an invite after skipping, picking a name in a group invite, and each side seeing the other's expense and payment. Not checked: any of it on the phone, the real paisay:// link, Android's share sheet."
     },
     {
       "id": "feat-018",
@@ -75,8 +75,8 @@
       "dependencies": [
         "feat-017"
       ],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "2026-12-27. Settings has username, picture, UPI ID, theme, spoken replies, connected friends, what PaiSay keeps, and Delete everything. In a browser copy of the app at 390x844, every screen was looked at in light and in dark, with the contrast of all its text measured at 4.5 or more and of its icons at 3 or more. The theme changes at once and follows the phone. Delete everything empties the account and starts again at the first screen, and two server tests check that it leaves no rows and nobody else's things are touched. Not checked: on the phone. Known: a light flash when the app opens in dark mode, and Android's own confirm box follows the phone's theme and not the app's."
     },
     {
       "id": "feat-004",

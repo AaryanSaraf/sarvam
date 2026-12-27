@@ -1,74 +1,65 @@
 # Progress
 
-**Last Updated:** 2026-12-27
+**Last updated:** 2026-12-27
 **Deadline:** the night of Dec 29 (the hackathon page says updates close at 12 AM IST on Dec 30)
 
-## Current State
+## Where things stand
 
-- **What the user asked for, 2026-12-27:** every screen and flow on the canvas, in the Android app. **They're all written, and run on the user's phone.** `app/index.ts` opens the real app, and the test screen is gone. All of it is uncommitted.
-- **Where they are:** `app/src/home/` (Home, what its mic brings back, a friend, marking as paid, You), `split/` (reading, check, bill, shares, "Check this", and the forms for fixing things by hand), `scan/`, `group/` (a group, its form, settling up). `HomeTalk.tsx` is Home's microphone, with any screen above it.
-- **The live server runs old code,** and `app/.env` points at it, so the new app doesn't work with it. Use the Mac's server over USB, or a deploy the user has agreed to: `uv run alembic upgrade head`, `uv run uvicorn server.main:app --port 8000`, `adb reverse tcp:8000 tcp:8000`, and `EXPO_PUBLIC_SERVER=http://localhost:8000 npm --prefix app start`. The Mac's own database has the migration.
-- **The website stays** until the user has tried the app.
+Every step in `PLAN.md` up to 7 is written and committed on `main`. Nothing after `ef82973` is pushed or deployed.
 
-### Tried on the phone, 2026-12-27
+| Step | Tried so far | Not checked |
+| --- | --- | --- |
+| 1 and 3, a bill by voice, faces landing as you talk | On the phone, with recorded Hindi and Tamil in place of the microphone | A real voice, the camera, spoken replies, TalkBack |
+| 4, saving, friends, Home | On the phone | On the phone: changing or removing something already saved |
+| 4a, accounts and shared expenses | In a browser copy of the app at 390x844, with four test accounts | On the phone, the real `paisay://` link, the share sheet. Google sign-in isn't built |
+| 4b, settings and dark mode | In the browser copy: every screen in light and dark, with the contrast of all its text measured | On the phone |
+| 5, 6 and 7, telling it an expense, groups, questions | On the phone, typed and with recorded speech | A real voice, paying from a UPI app, scanning the QR code |
+| 2, live server | It runs old code, `ef82973` | The new app doesn't work with it |
 
-LAVA LXX504, 360x800, against the Mac's server and the real Sarvam. The user was asleep next to it, so nothing used its microphone, speaker or camera.
+The phone was a LAVA LXX504, 360x800, on Android 14, against the Mac's server and the real Sarvam.
 
-- **By recorded voice,** with a file in place of the microphone and silence in place of the speaker (a temporary patch, taken out again). One tap split the sample bill in Hindi: live words, dishes highlighted, faces landing before the microphone closed, 20% off, who paid, and "हाँ, सेव कर दो" saved it. The amounts are the canvas's. In Tamil: the cab for ₹630, then "Karan was there too".
-- **By typing:** the same bill, the cab in Tamil, a question, a payback, a new group. Undo after saving a bill works.
-- **By hand:** portrait and settings, a group, marking as paid, a UPI link up to Android's share sheet, a bill photo from the file picker (about 5s), a bill that doesn't add up, seven people and twelve dishes, and 130% text.
-- **The pay page,** in a browser at 375 wide.
+## What needs the user
 
-**Not checked:** a real voice in the phone's microphone, spoken replies and the black wave moving with them, the camera, PDFs, paying from a UPI app, and TalkBack. The phone locked before these could be tried on it: changing or removing something already saved, and the fix that opens a saved bill on everyone's shares.
+1. **Update the Mac's own database.** The server on port 8000 gives errors until then: `uv run alembic upgrade head`.
+2. **Try it on the phone:** talk to it, scan with the camera, then settings, dark mode and inviting someone. For the Mac's server over USB: `adb reverse tcp:8000 tcp:8000`, then `EXPO_PUBLIC_SERVER=http://localhost:8000 npm --prefix app start`. `app/.env` points at the live server.
+3. **Say yes to pushing and deploying.** The live database needs the same `alembic upgrade head`.
+4. **Then the release APK** and the Rs 300 a day limit, which goes on before it's shared.
+5. **For "Continue with Google"**, in a Google Cloud login only they can make: a project, its consent screen, an Android client for the package `app.paisay` with the SHA-1 of the key that signs the APK, and a web client ID for the server to check sign-ins against. The button goes above the username in `WelcomeScreen.tsx`. Everything else works without it.
+6. **Decide:** should only the person who added an expense be able to change it? That's how it is now.
 
-### Next
+## Live results
 
-1. The user tries it: talking to it, and scanning with the camera.
-2. Commit, and deploy the new server. Both need the user's OK.
-3. The release APK, against the live server.
+All with the real Sarvam, on 2026-12-27. `./init.sh live` runs them.
 
-### Home's live results, 2026-12-27
-
-`tests/live/test_home.py`: 8 of 8 tests pass. 37 of 37 told expenses, and 135 of 136 sentences on Home. The miss: "मैंने Tara को wifi के 150 दे दिए" is taken for an expense, not paying Tara back.
-
-Known gap: "I settled everything with Priya" when it's Priya who owes says you don't owe her anything.
-
-## Instant Split: live results
-
-| What | Result on 2026-12-26 and 27 |
+| What | Result |
 | --- | --- |
-| `./init.sh live` | Passes, with who paid added. 77 of 79 sentences, half of them within 0.5s, slowest 1.1s. Both misses asked a question, and neither gave a wrong split: "naan maine do khaye, un dono ne ek ek", and "Priya paid 1500, there was some Zomato offer". |
-| `./init.sh live`, later on 2026-12-27 with everything on the server | Passes. 79 of 80 sentences, half within 0.6s, slowest 1.3s. The miss asked a question: "naan maine do khaye, un dono ne ek ek" |
-| The same, on the code before quantities were reworked | 59 of 60. Missed "Rahul ate 60 percent of the biryani and I had the rest" |
-| Sentences not seen before, on three real bills | 67 of 73 right the first time (21/25, 24/24, 22/24) |
-| Real receipt photos | 198 of the 201 that list dishes add up. About 4s each |
-| Photo to finished split, in the browser | Right on two real Indian bills, 14 and 8 lines |
+| Who had what on a bill | 83 of 85. Half within 0.5s, slowest 1.1s. The two misses only asked something needless: "no, it was for me and Rahul", and "naan maine do khaye, un dono ne ek ek" |
+| An expense told without a bill | 37 of 37 |
+| Everything else said to Home: its kind, answers to "Shall I save it?", questions, paybacks, groups | 138 of 140, before the last change. That one was to the answers, and all 39 of those come out right after it |
+| Whole conversations, through the API | All pass: 11 about a bill, and all of Home's |
+| A nickname gets "Did you mean Abhishek?" | 16 of 18 do. 1 of 18 other names gets one for nothing |
+| Bill sentences not seen before, on three real bills (2026-12-26) | 67 of 73 right the first time. The others are what we tuned on, so this is the more honest number |
+| Real receipt photos (2026-12-26) | 198 of the 201 that list dishes add up. About 4s and Rs 1 each |
 
-**Every full live run of the quantities work, in order.** The code changed between runs.
+The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and aren't ours to publish.
 
-| Run | Result |
-| --- | --- |
-| 1 | Failed 1 of 11 tests: the naan was lost from "naan maine do khaye, un dono ne ek ek". Caused by the new worked example. Fixed. The sentence score wasn't captured |
-| 2 | Failed 1 of 11 tests: "baaki sab teeno ne barabar baanta" left the 3 Coke out. Right 10 of 10 times afterwards, in code this work didn't touch. It can still happen. The sentence score wasn't captured |
-| 3 | Passed, 64 of 65 sentences. In the sentence from run 1, everyone also got a coke nobody mentioned. Fixed: a dish they didn't name stays as it was when they named another |
-| 4 | Passed, 65 of 65 |
-| 5 | Passes. 64 of 65 sentences, half of them within 0.6s, slowest 1.4s. All 60 from before are right, and so are the 3 agreed for quantities. Missed one of 2 extra ones: "no, it was for me and Rahul" got a needless question, though it was right in runs 3 and 4. |
-| | **After the code review of `server/splits`, which fixed 7 wrong splits and needless questions** |
-| 6 | Failed 1 of 12 tests: the whole conversation, where "un dono ne ek ek" was asked about. The code before the review did that in 4 of 6 runs too. The sentence score wasn't captured |
-| 7 | Failed the same test. 67 of 68 sentences: "I had one lime soda too" took the soda from Rahul |
-| 8 | Failed the same test. The sentence score wasn't captured. The test now answers "ek ek" when it's asked, as agreed, and still wants the same split |
-| 9 | Passed, 67 of 68. The lime soda was still wrong, because the Prism question had been measured without the app's real context. Fixed, then right 10 of 10 |
-| 10 | Passed, 66 of 68, as in the table above. One live test, for a discount that's too much, was added after it and run on its own |
+## Known misses and gaps
 
-| | **After who paid was added, with 11 sentences about it** |
-| 11 | Passed, 78 of 79. Missed "un dono ne ek ek" |
-| 12 | Passed, 77 of 79, as in the table above. Only the wording of a reply changed since run 11 |
+**On Home**
 
-The original 60 sentences are the ones we tuned on, so 67 of 73 is the more honest number. Most of those misses were fixed afterwards.
+- "मैंने Tara को wifi के 150 दे दिए" is taken for an expense, not paying Tara back.
+- "I settled everything with Priya", when it's Priya who owes, says you don't owe her anything.
+- "থাক" (let it be) isn't taken for a plain no, so it asks again. It never saves.
+- "Undo" said in Telugu only just counts as one.
 
-The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and aren't ours to publish. Reading one costs about Rs 1. Of the three that don't add up, two don't on paper either, and one had its total misread. Six more are card slips with no dishes, and the app says so.
+**Accounts**
 
-**Known misses**
+- You can't add an expense to a group a friend made. You can see it, get reminded and pay in it.
+- Two friends who turn out to be the same person can't be merged.
+- Opening an invite to a group ends on the friend's page, not the group's.
+- In dark mode there's a light flash when the app opens, and Android's own confirm box follows the phone's theme.
+
+**On a bill**
 
 - "maine bhi lime soda piya", when Rahul already had it, gets an odd question ("Priya ne kya khaaya ya piya?"). "I had one lime soda too" is right.
 - "I had one lime soda", without "too", when Rahul already had it, sometimes moves it to the speaker and sometimes asks.
@@ -87,20 +78,6 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 - Sarvam-105B gives slightly different answers to the same sentence, even at temperature 0. Repeat a sentence several times before calling it fixed.
 - Each sentence takes about 1.3 calls to Sarvam-105B and 2.5 to Prism. On pay as you go that's about 45 sentences a minute across everyone.
 
-**Not tested:** a real person's voice, a noisy room, a real phone and its camera, a real screen reader.
-
-## What's Next
-
-The order and dates are in `PLAN.md`, under "Order of work".
-
-1. feat-003 in the Android app. The website's screens are the working reference: same server calls, and the turns of the conversation are in `web/src/split/useTalk.ts`. Also fix whatever the user finds when they try it.
-2. feat-009: the Rs 300 a day limit, then the release APK. The live server is up. The APK isn't shared until the limit is on.
-3. A few friends try it on Dec 28. Fix what they find before going on, and add every sentence it got wrong to `sentences.py`.
-4. feat-015: faces land as you talk.
-5. feat-016, then feat-004, 011, 007 and 008.
-
-The container on port 8000 needs `docker compose up --build` to show the new website. Its screens don't work with the old server.
-
 ## Live server
 
 - https://app-production-ef0a3d6b.up.railway.app, running `ef82973` since 2026-12-27. Set `EXPO_PUBLIC_SERVER` to it for the release APK.
@@ -109,22 +86,19 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 - **There is no spending limit yet.** It goes on before the APK is shared. If the credit is being misused, `railway domain delete app-production-ef0a3d6b.up.railway.app --service app` turns the address off. Ask the user first.
 - To deploy, run `railway up --service app` from a clean copy of a commit, because it uploads the folder as it is. Railway ignored a `railway.json`, so settings go through `railway environment edit`, as JSON on stdin.
 
-## Blockers
-
-- **Release APK:** still to be built, against the live server above.
-- **Realistic tests:** voice notes from real people. Bill photos are covered.
-
 ## Decisions
 
 - **Splitfast's flow, our own look, drawings and code.** The user's choice on 2026-12-27, replacing the look based on Rupya. Splitfast's terms forbid copying it, so its frames stay out of this repo.
 - **Nothing to tap in "who had what".** The user's rule, 2026-12-27. Tapping a dish to fix it by hand stays as a fallback.
-- **Phone layout only** in this version. Accounts, expenses shared between friends' phones, and dark mode came back into the plan on 2026-12-27, the user's choice. `PLAN.md` has them under "Accounts and friends", and lists what's parked.
+- **Android only.** The website goes once the user has tried the app, and there's no iPhone app. `PLAN.md` lists everything that's parked.
 - **FastAPI and React, not one language.** Sarvam's Python SDK covers all five products we use.
 - **Postgres on port 5433,** so it doesn't clash with one already on 5432.
-- **One spending limit: Rs 300 a day in total, on before the APK is shared.** The user's choice on 2026-12-27, replacing "none for now" from earlier that day. No limit on scans or spoken sentences for each person. Until it's on, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
+- **One spending limit: Rs 300 a day in total, on before the APK is shared.** The user's choice on 2026-12-27, and later that day: leave it for now, since there are no real users yet. No limit on scans or spoken sentences for each person. Until it's on, anyone with the link spends the user's Sarvam credit, about Rs 3 a bill.
 - **Who paid is one person,** asked together with "was there a discount?" and at most once more.
 - **The app is called PaiSay.** The user picked it on 2026-12-25, replacing Bolkhata. It hasn't been checked for availability. The local database, its login and the test database were renamed to match, in place, with the data kept.
-
+- **A name stays as it was said.** Code matches it to a friend only when it's the same name, or another spelling of it. A close one gets a hint, and only a tap makes it them.
+- **One expense is one row,** seen from both sides. Friends are connected only by an invite, never because names match. The name someone chose is on screen, and the name you call them goes on working when you talk.
+- **Only a clear yes saves.** Anything Prism isn't sure about is asked again.
 - **Sarvam is never faked in tests.** The user's rule, 2026-12-26: only live calls show real failures.
 - **Prism decides, Sarvam-105B only copies.** 105B turns a sentence into names and numbers. Prism decides what the sentence is about, confirms each change, and scores the shares. Code does the sums. The same split between understanding and logic is used by [Rasa CALM](https://rasa.com/docs/learn/concepts/calm/), [LiveKit's drive-thru agent](https://github.com/livekit/agents/tree/main/examples/drive_thru) and [SignalWire's](https://github.com/signalwire-demos/holyguacamole).
 - **A number is stored with what it counts,** decided 2026-12-26: `units` on the bill, `pieces` of a plate, or a `share` of the whole line. Pieces stay in the draft as they were said, and the split is worked out from them again after every new count.
@@ -143,6 +117,12 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 - Don't ask Prism the same thing twice and take the better answer. The same split scored 0.23, then 0.33, and got past the cut-off of 0.3.
 - Extra context hurts it. The sentence before is only sent when this one can't be understood alone.
 - The SDK retries when Sarvam answers with an error, but not when it can't connect. `server/sarvam/__init__.py` adds that.
+- **Telling Prism what doesn't count works better than moving the limit.** "Mat karo" scored 0.91 as asking for an undo. With "Refusing, like 'mat karo', isn't asking to undo" added to the question, it scored 0.10, and real undo requests stayed where they were.
+- One question with four options did worse than four yes-or-no questions: it took "make it like before" for a yes in six languages.
+- Given a list of friends, Sarvam-105B writes Rahul for Raju, or leaves Raju out. So it isn't told who the friends are, and code matches the names afterwards.
+- A translated reply can keep every number and still swap who owes whom. The prompt shows both directions in every language, and Prism checks the result. If that fails, the reply stays in English.
+- "We shared everything" made it drop dishes. Prism is asked if that's what was said, and code gives out the rest.
+- After a burst of calls, it goes on answering 429 for some seconds. Space them out by a third of a second.
 - One Dictate vocabulary word over 64 characters gets all the settings refused.
 - Document AI charges by the page and reads up to 500, so PDFs are limited to 5.
 
@@ -159,7 +139,9 @@ The container on port 8000 needs `docker compose up --build` to show the new web
 - Android says a permission is blocked when its question was only closed. Ask again before sending anyone to settings.
 - Metro doesn't notice edits when `CI=1` is set.
 
-## Notes for the Next Session
+## Notes for the next session
 
 - `tables.db` is left over from the old app and isn't in git. It holds friends' names. Don't delete it without asking.
-- Files to read first: `PLAN.md`, the design canvas, `web/src/split/`, `server/splits/understand.py`. `docs/screens.md` is only for the parked money tracker.
+- Read first: `PLAN.md`, the design canvas, `app/src/split/`, `server/splits/understand.py`. `docs/screens.md` is only for the parked money tracker.
+- The website in `web/` stays until the user has tried the app. Then it goes.
+- Live tests hit Sarvam's rate limit when two runs go at once. One at a time.

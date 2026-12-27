@@ -37,6 +37,7 @@ Before writing code:
 | `server/models.py`, `server/migrations/` | Tables |
 | `server/sarvam/` | Every call to Sarvam, one module per product |
 | `server/splits/` | Instant Split. `understand.py` explains how speech becomes a split, `sums.py` does the arithmetic |
+| `server/ledger/` | Friends, saved expenses, groups, settling up, invites, and Home's microphone. `book.py` works out who owes what |
 | `app/` | The Android app, built with Expo. New screens go here. `app/android/` is generated, so change `app/app.json` instead |
 | `web/src/` | The website, a React app. It goes once the Android app can split a bill |
 | `web/src/split/` | Instant Split's microphone, bill, sheets and server calls |
