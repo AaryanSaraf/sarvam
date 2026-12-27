@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { attempt, ledgerChanged, useLoaded } from "../ledger";
 import { useNav, useStatusBar } from "../nav";
 import { changeMe, getHome, getInvite, takeName } from "../server";
 import { changeSettings } from "../settings";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { MainButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
@@ -137,9 +138,9 @@ export function InviteScreen({ token }: { token: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   question: { marginTop: 28, marginBottom: 8 },
   line: { borderBottomWidth: 1, borderColor: color.line },
   name: { gap: 14, minHeight: 64, borderRadius: 12 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-});
+}));

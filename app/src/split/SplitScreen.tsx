@@ -8,6 +8,7 @@ import { asText } from "../names";
 import { useBack, useNav, useStatusBar } from "../nav";
 import { photos } from "../scan/photo";
 import { type Friend, getAlike, removeSplit, type View as Shown, unkeepSplit } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { MainButton, QuietButton, RoundButton } from "../ui/buttons";
 import { Coin } from "../ui/Coin";
@@ -378,7 +379,7 @@ function Photo({ uri, onClose }: { uri: string; onClose: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   middle: { textAlign: "center", marginTop: 120, paddingHorizontal: 32 },
   photo: { ...StyleSheet.absoluteFill, zIndex: 20, backgroundColor: color.voice },
-});
+}));

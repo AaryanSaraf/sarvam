@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
+import { TextInput, type TextInputProps, View, type ViewStyle } from "react-native";
 
 import { newId } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { type Had, left, shareEqually, show, step } from "../units";
 import { Press, QuietButton } from "./buttons";
@@ -218,8 +219,12 @@ function Stepper({ label, icon, onPress, disabled }: { label: string; icon: Icon
 /** Takes something away, and closes the sheet once that's saved. */
 export function Remove({ children, onRemove }: { children: string; onRemove: () => Saving }) {
   const finish = useFinish();
+  return <DeleteButton onPress={() => finish(onRemove())}>{children}</DeleteButton>;
+}
+
+export function DeleteButton({ children, onPress }: { children: string; onPress: () => void }) {
   return (
-    <Press onPress={() => finish(onRemove())} style={styles.remove}>
+    <Press onPress={onPress} style={styles.remove}>
       <Icon name="trash-2" size={20} tone={color.moneyOwed} />
       <Words weight={600} tone={color.moneyOwed} style={{ flexShrink: 1 }}>
         {children}
@@ -228,7 +233,7 @@ export function Remove({ children, onRemove }: { children: string; onRemove: () 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   label: { marginBottom: 6 },
   input: {
     height: 48,
@@ -250,4 +255,4 @@ const styles = StyleSheet.create({
   units: { width: 46, textAlign: "center" },
   stepper: { width: 44, height: 44, borderRadius: 22, backgroundColor: color.raised, alignItems: "center", justifyContent: "center" },
   remove: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 8, minHeight: 44 },
-});
+}));

@@ -41,7 +41,7 @@ export function Khata({ name, cover, width }: { name: string; cover: Cover; widt
           paddingBottom: 7,
         }}
       >
-        <Words size={18} line={21} weight={700} numberOfLines={2} style={{ textAlign: "center" }}>
+        <Words size={18} line={21} weight={700} tone={khata.ink} numberOfLines={2} style={{ textAlign: "center" }}>
           {name}
         </Words>
       </View>

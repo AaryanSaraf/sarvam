@@ -3,6 +3,7 @@ import { Animated, Linking, ScrollView, StyleSheet, useWindowDimensions, View } 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBack } from "../nav";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { MainButton, Press, QuietButton, RoundButton } from "../ui/buttons";
 import { Coin, type Mood } from "../ui/Coin";
@@ -83,7 +84,7 @@ function You({ talk, known, big }: Props) {
         <Words size={16} line={22} tone={color.onBrandMuted} style={styles.grow} accessibilityLiveRegion="polite">
           {phase === "finishing" ? "Getting the last words…" : "Stops when you pause"}
         </Words>
-        <RoundButton label="Cancel" icon="x" look="clear" size="medium" onPress={talk.cancel} />
+        <RoundButton label="Cancel" icon="x" look="clearOnBrand" size="medium" onPress={talk.cancel} />
       </View>
     </Panel>
   );
@@ -238,11 +239,11 @@ function Pulsing({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: { flexDirection: "row", alignItems: "center" },
   grow: { flex: 1 },
   below: { marginTop: 12 },
   round: { borderRadius: 999, alignItems: "center", justifyContent: "center" },
   dock: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginHorizontal: -24, marginTop: 16 },
   flat: { position: "absolute", left: 0, right: 0, top: "50%", height: 2, marginTop: -1, backgroundColor: color.text },
-});
+}));

@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { onDay } from "../days";
 import { rupees } from "../money";
 import { called } from "../names";
 import type { Draft, Sums } from "../server";
+import { themed } from "../theme";
 import { color, shadow } from "../tokens";
 import { QuietButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
@@ -90,7 +91,7 @@ export function Told({ draft, sums, day, group, marked, was, knows, alike, onPic
                 )}
                 <Amount size={20}>{rupees(amount)}</Amount>
               </Row>
-              <Hint friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
+              <Hint indent={50} friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
             </View>
           );
         })}
@@ -105,10 +106,10 @@ export function Told({ draft, sums, day, group, marked, was, knows, alike, onPic
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   card: { borderRadius: 26, backgroundColor: color.sheet, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, boxShadow: shadow.paper },
   head: { gap: 12, marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14 },
   dashes: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.tear },
   person: { gap: 12, minHeight: 58, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 10 },
   more: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 18, paddingHorizontal: 4 },
-});
+}));

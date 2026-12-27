@@ -8,6 +8,7 @@ import { useLoaded } from "../ledger";
 import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { getGroup, getHome, type Transfer } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { QuietButton, Row } from "../ui/buttons";
 import { Face, type Someone } from "../ui/Face";
@@ -132,7 +133,7 @@ function Diagram({ transfers, who }: { transfers: Transfer[]; who: Who }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   line: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderColor: color.line },
   row: { flex: 1, gap: 12, minHeight: 64, paddingVertical: 6, borderRadius: 12 },
   pill: {
@@ -147,4 +148,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
   },
-});
+}));

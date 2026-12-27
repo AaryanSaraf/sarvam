@@ -4,6 +4,7 @@ import { Pressable, Share, StyleSheet, View } from "react-native";
 import { attempt, ledgerChanged } from "../ledger";
 import { useBack, useNav, useScreen } from "../nav";
 import { confirmHome, dropHome, getHome, type HomeReply, inWords, makeLink, type Me, Problem, sayHome, undoHome } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { RoundButton } from "../ui/buttons";
 import type { Someone } from "../ui/Face";
@@ -11,7 +12,7 @@ import { useToast } from "../ui/Toast";
 import { type Reply, useTalk } from "../voice/useTalk";
 import { VoicePanel } from "../voice/VoicePanel";
 import { Card, hasCard } from "./Card";
-import { YouSheet } from "./YouSheet";
+import { YouSheet } from "../account/YouSheet";
 
 type Props = {
   /** The group on screen, which is what they mean unless they say otherwise. */
@@ -167,6 +168,6 @@ function agreeing({ kind, answer }: HomeReply): string {
   return kind === "group" ? "Make the group" : "Save";
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   dim: { ...StyleSheet.absoluteFill, backgroundColor: color.scrim },
-});
+}));

@@ -37,19 +37,20 @@ export function Press({ label, onPress, disabled, style, children, selected, rol
   );
 }
 
-const looks = {
+const looks = () => ({
   paper: { back: color.sheet, tone: color.text, boxShadow: shadow.button },
   voice: { back: color.voiceRaised, tone: color.onVoice, boxShadow: undefined },
-  clear: { back: "transparent", tone: color.onBrand, boxShadow: undefined },
+  clear: { back: "transparent", tone: color.text, boxShadow: undefined },
+  clearOnBrand: { back: "transparent", tone: color.onBrand, boxShadow: undefined },
   brand: { back: color.brand, tone: color.onBrand, boxShadow: undefined },
-};
+});
 const sizes = { small: [44, 22], medium: [52, 23], large: [56, 24], main: [68, 28], huge: [76, 30] } as const;
 
 type RoundProps = {
   label: string;
   icon: IconName;
   onPress: () => void;
-  look?: keyof typeof looks;
+  look?: keyof ReturnType<typeof looks>;
   size?: keyof typeof sizes;
   disabled?: boolean;
   /** For a round button on a khata's cover. */
@@ -59,7 +60,7 @@ type RoundProps = {
 };
 
 export function RoundButton({ label, icon, onPress, look = "paper", size = "small", disabled, back, tone, selected }: RoundProps) {
-  const { back: plain, tone: ink, boxShadow } = looks[look];
+  const { back: plain, tone: ink, boxShadow } = looks()[look];
   const [side, drawing] = sizes[size];
   return (
     <Press

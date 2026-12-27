@@ -1,18 +1,16 @@
 import { useState } from "react";
 import { View } from "react-native";
 
-import { UpiField } from "../account/UpiField";
+import { UpiField } from "./UpiField";
 import { attempt, ledgerChanged } from "../ledger";
 import { changeMe, type Me } from "../server";
-import { changeSettings, useSettings } from "../settings";
 import { color } from "../tokens";
-import { Choice, Field, PickFace } from "../ui/forms";
+import { Field, PickFace } from "../ui/forms";
 import { Sheet } from "../ui/Sheet";
 import { Words } from "../ui/Words";
 
-/** The person themself, and how PaiSay behaves. `why` when something else needs this filled in first. */
+/** What friends see of the person themself. `why` when something else needs this filled in first. */
 export function YouSheet({ me, why, onSaved, onClose }: { me: Me; why?: string; onSaved?: () => void; onClose: () => void }) {
-  const { muted } = useSettings();
   const [name, setName] = useState(me.name ?? "");
   const [face, setFace] = useState(me.face);
   const [upiId, setUpiId] = useState(me.upi_id ?? "");
@@ -40,16 +38,6 @@ export function YouSheet({ me, why, onSaved, onClose }: { me: Me; why?: string; 
         Connected friends see your username on what you share. Your UPI ID is on the payment links you send.
       </Words>
       <PickFace person={{ id: "me", name: name.trim() || "You", colour: 1 }} face={face} onPick={setFace} />
-      <Choice
-        style={{ marginTop: 20 }}
-        label="PaiSay’s replies"
-        options={{ aloud: "Read aloud", shown: "Only show them" }}
-        value={muted ? "shown" : "aloud"}
-        onChange={(how) => changeSettings({ muted: how === "shown" })}
-      />
-      <Words size={15} line={21} tone={color.muted} style={{ marginTop: 20 }}>
-        This account is only on this phone for now. If you uninstall PaiSay or clear its data, you can’t get back into it.
-      </Words>
     </Sheet>
   );
 }

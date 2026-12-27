@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { rupees } from "../money";
 import { called, whatChanged, whatTheyHad } from "../names";
 import type { Draft, Friend, Sums, View as Split } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { QuietButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
@@ -52,20 +53,20 @@ export function Shares({ draft, sums, knows, alike, onPick, onOpen, onBack, chil
               <Words size={19} line={24} weight={600}>
                 {called(person)}
               </Words>
-              <Words size={15} line={20} tone={color.muted}>
-                {[whatTheyHad(person.id, draft) || "Nothing on the bill", person.id === draft.paid_by ? "paid the bill" : ""].filter(Boolean).join(", ")}
-              </Words>
               {knows[person.id] === "new" && (
                 <Words size={15} line={20} weight={600}>
                   Not in your friends yet
                 </Words>
               )}
+              <Words size={15} line={20} tone={color.muted}>
+                {[whatTheyHad(person.id, draft) || "Nothing on the bill", person.id === draft.paid_by ? "paid the bill" : ""].filter(Boolean).join(", ")}
+              </Words>
             </View>
             <Amount size={22} line={28}>
               {rupees(amounts[person.id] ?? 0)}
             </Amount>
           </Row>
-          <Hint friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
+          <Hint indent={66} friends={alike[person.id]} onPick={(friend) => onPick(person.id, friend)} />
           </View>
         ))}
       </View>
@@ -78,9 +79,9 @@ export function Shares({ draft, sums, knows, alike, onPick, onOpen, onBack, chil
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   list: { marginTop: 10, borderTopWidth: 1, borderColor: color.line },
   line: { borderBottomWidth: 1, borderColor: color.line },
   row: { minHeight: 74, gap: 14, paddingVertical: 12 },
   more: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 18 },
-});
+}));

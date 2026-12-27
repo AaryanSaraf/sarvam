@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { onDay } from "../days";
 import { rupees } from "../money";
 import type { Answer, AnswerLine } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { Row } from "../ui/buttons";
 import { Face, type Someone } from "../ui/Face";
@@ -88,7 +89,7 @@ function Line({ line, known, onOpen, onPayment }: { line: AnswerLine; known: Som
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   line: { borderBottomWidth: 1, borderColor: color.line },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingVertical: 6, borderRadius: 10 },
-});
+}));

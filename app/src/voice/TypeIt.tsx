@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 
 import { useBack } from "../nav";
+import { themed } from "../theme";
 import { color, shadow } from "../tokens";
 import { RoundButton } from "../ui/buttons";
 
@@ -37,7 +38,7 @@ export function TypeIt({ start, example, onSend, onClose }: { start: string; exa
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: { flexDirection: "row", alignItems: "flex-end", gap: 10, marginTop: 16 },
   box: {
     flex: 1,
@@ -53,4 +54,4 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 26,
   },
-});
+}));

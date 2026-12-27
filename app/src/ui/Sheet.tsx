@@ -3,6 +3,7 @@ import { Animated, Easing, Keyboard, Pressable, ScrollView, StyleSheet, useWindo
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBack } from "../nav";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { MainButton, RoundButton } from "./buttons";
 import { useCalm } from "./calm";
@@ -106,10 +107,10 @@ export function Sheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   over: { zIndex: 10, justifyContent: "flex-end" },
   sheet: { flexShrink: 1, backgroundColor: color.sheet, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 20, paddingRight: 10, paddingTop: 18 },
   title: { flex: 1, paddingTop: 6, letterSpacing: -0.3 },
   body: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
-});
+}));

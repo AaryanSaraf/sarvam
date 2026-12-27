@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { Top } from "../ui/Header";
 
@@ -35,9 +36,9 @@ export function Corners({ children }: { children?: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   view: { flex: 1, overflow: "hidden", backgroundColor: color.voiceRaised },
   header: { position: "absolute", top: 0, left: 0, right: 0 },
   corners: { position: "absolute", left: 34, right: 34, bottom: 28 },
   corner: { position: "absolute", width: 44, height: 44, borderColor: color.brand },
-});
+}));

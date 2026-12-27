@@ -5,6 +5,7 @@ import { Image, Linking, StyleSheet, View } from "react-native";
 
 import { useNav, useScreen, useStatusBar } from "../nav";
 import { inWords, Problem, startSplit } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { Press, QuietButton, RoundButton } from "../ui/buttons";
 import { Words } from "../ui/Words";
@@ -122,9 +123,9 @@ export function ScanScreen({ group }: { group?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   buttons: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   shutter: { width: 80, height: 80, padding: 4, borderRadius: 40, borderWidth: 5, borderColor: color.onVoice },
   inside: { flex: 1, borderRadius: 40, backgroundColor: color.brand },
   blocked: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 60 },
-});
+}));

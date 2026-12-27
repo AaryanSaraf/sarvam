@@ -1,9 +1,10 @@
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { whoAmI } from "../ledger";
 import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import type { Friend, HomeReply } from "../server";
+import { themed } from "../theme";
 import { color, shadow } from "../tokens";
 import { RoundButton } from "../ui/buttons";
 import { Face, type Someone } from "../ui/Face";
@@ -89,8 +90,8 @@ function NewGroup({ group: { name, cover, people } }: { group: NonNullable<HomeR
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   card: { borderRadius: 26, backgroundColor: color.sheet, padding: 20, boxShadow: shadow.paper },
   person: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58 },
   dashes: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.tear },
-});
+}));

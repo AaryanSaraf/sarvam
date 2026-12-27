@@ -10,6 +10,7 @@ import { useLoaded } from "../ledger";
 import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { type Friend, getGroup, getHome, type GroupPage } from "../server";
+import { themed } from "../theme";
 import { color, khata } from "../tokens";
 import { Press, Row, RoundButton } from "../ui/buttons";
 import { Face } from "../ui/Face";
@@ -104,7 +105,7 @@ function Cover({ group, me, onEdit }: { group: GroupPage; me: Friend["face"]; on
           </Words>
           {group.transfers.length > 0 && (
             <Press onPress={() => nav.push({ screen: "settle", group: group.id })} style={styles.settle}>
-              <Words weight={600}>Settle up</Words>
+              <Words weight={600} tone={khata.ink}>Settle up</Words>
             </Press>
           )}
         </View>
@@ -186,10 +187,10 @@ function Spent({ group }: { group: GroupPage }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   others: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, marginLeft: -10, alignItems: "center", justifyContent: "center" },
   under: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44, marginTop: 8 },
   settle: { minHeight: 44, justifyContent: "center", paddingHorizontal: 20, borderRadius: 22, backgroundColor: khata.onCover },
   line: { borderBottomWidth: 1, borderColor: color.line },
   row: { gap: 13, minHeight: 62, paddingVertical: 6, borderRadius: 12 },
-});
+}));

@@ -1,7 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { useCalm } from "./calm";
 import { Words } from "./Words";
@@ -69,9 +70,9 @@ function Toast({ message, onGone }: { message: Shown; onGone: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   place: { position: "absolute", left: 20, right: 20, alignItems: "center" },
   toast: { flexDirection: "row", alignItems: "center", minHeight: 52, borderRadius: 26, backgroundColor: color.voice, paddingLeft: 22 },
   text: { flexShrink: 1, paddingVertical: 12, paddingRight: 22 },
   undo: { minHeight: 52, justifyContent: "center", paddingLeft: 4, paddingRight: 22 },
-});
+}));

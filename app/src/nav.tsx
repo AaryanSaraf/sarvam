@@ -4,6 +4,7 @@ import { Animated, BackHandler, Easing, StyleSheet, useWindowDimensions } from "
 
 import { useInviteLinks } from "./invite";
 import type { View as Split } from "./server";
+import { themed, useTheme } from "./theme";
 import { color } from "./tokens";
 import { useCalm } from "./ui/calm";
 
@@ -11,6 +12,7 @@ export type Route =
   | { screen: "welcome" }
   | { screen: "home" }
   | { screen: "invite"; token: string }
+  | { screen: "settings" }
   /** For a group, everyone in it is at the table from the start. */
   | { screen: "scan"; group?: string }
   /** `first` is the split as the last screen had it. `speak` says its reply out loud and goes on from there. */
@@ -32,11 +34,13 @@ type Nav = {
   push: (route: Route) => void;
   /** Without a slide, for a screen that carries on from the last one. */
   replace: (route: Route) => void;
+  /** Leaves nothing to go back to. */
+  restart: (route: Route) => void;
   /** `wake` opens the microphone on the screen it goes back to. */
   back: (wake?: boolean) => void;
 };
 
-const NavContext = createContext<Nav>({ push: () => undefined, replace: () => undefined, back: () => undefined });
+const NavContext = createContext<Nav>({ push: () => undefined, replace: () => undefined, restart: () => undefined, back: () => undefined });
 export const useNav = () => useContext(NavContext);
 
 const ScreenContext = createContext({ isTop: true, wake: 0 });
@@ -59,6 +63,11 @@ export function Screens({ first, children }: { first: Route; children: (route: R
         setStack((stack) => {
           const key = ++keys;
           return { ...stack, placed: [...stack.placed.slice(0, -1), { key, route }], settled: key };
+        }),
+      restart: (route) =>
+        setStack(({ wake }) => {
+          const key = ++keys;
+          return { placed: [{ key, route }], settled: key, wake };
         }),
       back: (wake) =>
         setStack((stack) => {
@@ -182,19 +191,20 @@ const applyStatusBar = () => setStatusBarStyle(statusBars.at(-1)?.style ?? "dark
  * decides, so something that covers a screen can have its own until it's gone. */
 export function useStatusBar(style: "dark" | "light") {
   const { isTop } = useScreen();
+  const theme = useTheme();
   useEffect(() => {
     if (!isTop) return;
-    const mine = { style };
+    const mine = { style: theme === "dark" ? ("light" as const) : style };
     statusBars.push(mine);
     applyStatusBar();
     return () => {
       statusBars.splice(statusBars.indexOf(mine), 1);
       applyStatusBar();
     };
-  }, [isTop, style]);
+  }, [isTop, style, theme]);
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   layer: { backgroundColor: color.background },
   hidden: { display: "none" },
-});
+}));

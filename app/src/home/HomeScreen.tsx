@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { loadHome, useLoaded } from "../ledger";
 import { rupees } from "../money";
 import { useNav, useStatusBar } from "../nav";
 import { type FriendRow, type GroupRow, type Home, inWords, startSample } from "../server";
+import { themed } from "../theme";
 import { color, shadow } from "../tokens";
 import { Press, QuietButton, Row } from "../ui/buttons";
 import { Coin } from "../ui/Coin";
@@ -18,7 +19,6 @@ import { Amount, fitted, Words } from "../ui/Words";
 import { GroupSheet } from "../group/GroupSheet";
 import { FriendSheet } from "./FriendSheet";
 import { HomeTalk } from "./HomeTalk";
-import { YouSheet } from "./YouSheet";
 
 type Tab = "friends" | "groups";
 
@@ -27,7 +27,7 @@ export function HomeScreen() {
   const nav = useNav();
   const { value: home, problem, reload } = useLoaded(loadHome);
   const [tab, setTab] = useState<Tab>("friends");
-  const [open, setOpen] = useState<"you" | "group" | "friend">();
+  const [open, setOpen] = useState<"group" | "friend">();
   useStatusBar("dark");
 
   const friends = home?.friends ?? [];
@@ -39,12 +39,8 @@ export function HomeScreen() {
       hint={tab === "groups" ? "Try “new group, Diwali, Rahul और Tara”" : "Try “auto के 120, Rahul के साथ”"}
       example={tab === "groups" ? "New group, Diwali party, Rahul and Tara" : "Auto 120, with Rahul"}
       sheet={
-        open === "you" && home ? (
-          <YouSheet me={home.me} onClose={close} />
-        ) : (
-          (open === "group" && <GroupSheet friends={friends.filter((one) => one.mine)} onSaved={(id) => nav.push({ screen: "group", id })} onClose={close} />) ||
-          (open === "friend" && <FriendSheet onSaved={(id) => nav.push({ screen: "friend", id })} onClose={close} />)
-        )
+        (open === "group" && <GroupSheet friends={friends.filter((one) => one.mine)} onSaved={(id) => nav.push({ screen: "group", id })} onClose={close} />) ||
+        (open === "friend" && <FriendSheet onSaved={(id) => nav.push({ screen: "friend", id })} onClose={close} />)
       }
     >
       {() => (
@@ -55,7 +51,7 @@ export function HomeScreen() {
               PaiSay
             </Words>
             {home && (
-              <Press label="You and settings" onPress={() => setOpen("you")}>
+              <Press label="You and settings" onPress={() => nav.push({ screen: "settings" })}>
                 <Face person={{ id: "me", name: home.me.name ?? "You", face: home.me.face }} size={44} />
               </Press>
             )}
@@ -276,7 +272,7 @@ function Empty({ unfinished, onAdd }: { unfinished: ReactNode; onAdd: () => void
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   tabs: { flexDirection: "row", gap: 24, marginBottom: 4 },
   tab: { minHeight: 44, justifyContent: "center", borderBottomWidth: 3, borderColor: "transparent" },
   line: { borderBottomWidth: 1, borderColor: color.line },
@@ -287,4 +283,4 @@ const styles = StyleSheet.create({
   example: { alignSelf: "center", width: 264, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 18, backgroundColor: color.sheet, boxShadow: shadow.paper },
   exampleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 46 },
   dashes: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.tear },
-});
+}));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 
 import { before, onDay, today } from "../days";
 import { useInvite } from "../invite";
@@ -7,6 +7,7 @@ import { attempt } from "../ledger";
 import { forField, rupees, toPaise } from "../money";
 import { called, lineNames } from "../names";
 import { addFriend, type Category, type Draft, type Extra, type ExtraKind, getHome, type Group, type Item, newId, type Person, type View as Split } from "../server";
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { QuietButton } from "../ui/buttons";
 import { Choice, Field, NEEDS_AMOUNT, PickFace, Pill, Remove, WhoHadIt } from "../ui/forms";
@@ -395,9 +396,9 @@ function dayName(day: string, now: string): string {
   return day === now ? "Today" : day === before(now, 1) ? "Yesterday" : onDay(day);
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   fields: { gap: 18, marginTop: 24 },
   pair: { flexDirection: "row", gap: 12 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   line: { flexDirection: "row", gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderStyle: "dashed", borderColor: color.tear },
-});
+}));

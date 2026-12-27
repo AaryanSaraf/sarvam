@@ -33,10 +33,10 @@ export const categoryNames: Record<Category, string> = {
 
 /** What the money went on. */
 export function Tile({ category, icon, size = 40 }: { category: Category; icon?: IconName; size?: number }) {
-  const { light, deep } = tint[category];
+  const { behind, icon: tone } = tint[category];
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: light, alignItems: "center", justifyContent: "center" }}>
-      <Icon name={icon ?? drawings[category]} size={Math.round(size * 0.53)} tone={deep} />
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: behind, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={icon ?? drawings[category]} size={Math.round(size * 0.53)} tone={tone} />
     </View>
   );
 }

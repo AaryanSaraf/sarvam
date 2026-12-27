@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, type StyleProp, View, type ViewStyle } from "react-native";
+import { Animated, Easing, type StyleProp, View, type ViewStyle } from "react-native";
 
+import { themed } from "../theme";
 import { color } from "../tokens";
 import { useCalm } from "./calm";
 
@@ -58,14 +59,14 @@ export function Rise({ after = 0, style, children }: { after?: number; style?: S
   return <Animated.View style={[style, { opacity: up, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   mark: {
     position: "absolute",
     left: -5,
     right: -5,
     top: "12%",
     bottom: "12%",
-    backgroundColor: color.brand,
+    backgroundColor: color.highlight,
     transformOrigin: "left",
   },
-});
+}));

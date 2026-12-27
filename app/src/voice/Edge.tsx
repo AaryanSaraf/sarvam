@@ -10,9 +10,9 @@ const STEP = 3;
 
 /** Speech is quick and sharp. PaiSay's own voice is drawn slower, so the two never look alike. */
 const shapes = {
-  you: { wave: (at: number) => Math.sin(at * 0.62) * 0.72 + Math.sin(at * 0.23) * 0.28, follows: 0.3, tone: color.brand },
-  paisay: { wave: (at: number) => Math.sin(at * 0.16) * 0.7 + Math.sin(at * 0.071 + 1) * 0.3, follows: 0.06, tone: color.voice },
-};
+  you: { wave: (at: number) => Math.sin(at * 0.62) * 0.72 + Math.sin(at * 0.23) * 0.28, follows: 0.3, tone: "brand" },
+  paisay: { wave: (at: number) => Math.sin(at * 0.16) * 0.7 + Math.sin(at * 0.071 + 1) * 0.3, follows: 0.06, tone: "voice" },
+} as const;
 
 /** The top edge of the voice panel. It is the sound itself, and lies flat when nobody is talking. */
 export function Edge({ level, whose, moving }: { level: RefObject<number>; whose: keyof typeof shapes; moving: boolean }) {
@@ -42,7 +42,7 @@ export function Edge({ level, whose, moving }: { level: RefObject<number>; whose
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 1 - EDGE, height: EDGE }}>
       <Svg width={width} height={EDGE}>
-        <Path ref={path} d={outline(width, [], () => 0)} fill={shapes[whose].tone} />
+        <Path ref={path} d={outline(width, [], () => 0)} fill={color[shapes[whose].tone]} />
       </Svg>
     </View>
   );

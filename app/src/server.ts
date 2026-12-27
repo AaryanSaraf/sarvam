@@ -218,6 +218,7 @@ export const sayHome = (text: string, group?: string) => send<HomeReply>("/home/
 export const confirmHome = () => send<HomeReply>("/home/confirm", "POST");
 export const undoHome = () => send<HomeReply>("/home/undo", "POST");
 export const dropHome = () => send<void>("/home/drop", "POST");
+export const deleteMe = () => send<void>("/me", "DELETE");
 export const changeMe = (me: Me) => send<Me>("/me", "PUT", me);
 export const getFriend = (id: string) => send<Answer>(`/friends/${id}`);
 export const changeFriend = (id: string, name: string, face: FaceName | null) => send<Friend>(`/friends/${id}`, "PUT", { name, face });

@@ -1,9 +1,10 @@
 import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { rupees } from "../money";
 import { called, extraName, whoHad } from "../names";
 import type { Draft, Item, Sums } from "../server";
+import { themed } from "../theme";
 import { color, shadow } from "../tokens";
 import { QuietButton, Row } from "../ui/buttons";
 import { Face } from "../ui/Face";
@@ -254,7 +255,7 @@ export function People({ draft, sums, marked, onOpen }: { draft: Draft; sums: Su
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   scroll: { flex: 1 },
   fill: { flexGrow: 1, paddingTop: 4 },
   paper: {
@@ -288,4 +289,4 @@ const styles = StyleSheet.create({
   alone: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 20, paddingBottom: 16 },
   people: { flexGrow: 1, justifyContent: "space-around", paddingHorizontal: 12, paddingBottom: 10 },
   person: { flexDirection: "column", paddingHorizontal: 4, paddingVertical: 4, borderRadius: 12 },
-});
+}));
