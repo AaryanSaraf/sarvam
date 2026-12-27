@@ -110,6 +110,7 @@ ANSWERS = [
     ("haan", "yes", SAVE), ("yes save it", "yes", SAVE), ("ஆமா", "yes", SAVE), ("சேமிச்சிடு", "yes", SAVE),
     ("kar do", "yes", SAVE), ("హా, సేవ్ చెయ్యి", "yes", SAVE), ("ok", "yes", SAVE), ("theek hai", "yes", SAVE),
     ("হ্যাঁ", "yes", SAVE), ("हो", "yes", SAVE), ("ಹೌದು", "yes", SAVE), ("nahi", "no", SAVE),
+    ("पहले जैसा कर दो", "more", SAVE), ("undo that", "more", SAVE), ("আগের মতো করে দাও", "more", SAVE),
     ("no wait", "no", SAVE), ("abhi nahi", "no", SAVE), ("नको", "no", SAVE), ("save mat karo", "no", SAVE),
     ("வேண்டாம்", "no", SAVE), ("இல்ல, Karan-உம் இருந்தான்", "more", SAVE), ("haan but Karan bhi tha", "more", SAVE),
     ("nahi, 650 the", "more", SAVE), ("it was yesterday", "more", SAVE), ("haan bhej do", "yes", REMIND),

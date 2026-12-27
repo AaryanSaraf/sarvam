@@ -76,10 +76,12 @@ def answer_to_offer(turn: Turn) -> Answer:
             "kar do'?",
         },
     )
-    # "Pehle jaisa kar do" sounds like a yes too, up to 0.89. A plain yes or no is under 0.37 for undo
-    if chance["undo"] >= 0.4 or chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
+    # "Pehle jaisa kar do" sounds like a yes, up to 0.89, and must never save. "No wait" is only a no
+    is_yes = chance["yes"] > chance["no"]
+    is_undo = chance["undo"] >= (0.4 if is_yes else 0.8)
+    if is_undo or chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
         return "more"
-    return "yes" if chance["yes"] > chance["no"] else "no"
+    return "yes" if is_yes else "no"
 
 
 def who_left(draft: Draft, names: list[str], turn: Turn) -> list[str]:

@@ -2,8 +2,11 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import exists, select
 
+from server.db import engine
 from server.main import app
+from server.models import Base
 from tests.test_ledger_api import goa, ok, put, told  # noqa: F401
 
 
@@ -293,3 +296,31 @@ def test_a_friends_group_can_be_reminded_and_paid_in_but_not_added_to(me, goa, r
     assert put(rahul, split, split["draft"]).status_code == 404
     link = {"friend": rows(rahul)["Aaryan"]["id"], "group": goa["id"]}
     assert rahul.post("/api/links", json=link).status_code == 409  # no UPI ID yet, and nothing owed
+
+
+def test_deleting_an_account_takes_only_its_own_things(me, rahul):
+    told(me, "Cab", 600_00, people=["Rahul"])
+    connect(me, "Rahul", rahul)
+    told(rahul, "Tea", 90_00, people=["Aaryan"])
+    assert balances(me) == {"rahul_23": 255_00}
+
+    assert rahul.delete("/api/me").status_code == 204
+    assert balances(me) == {"Rahul": 300_00}
+    friend = rows(me)["Rahul"]
+    assert not friend["on_paisay"]
+    # The same phone starts again with nothing
+    home = ok(rahul.get("/api/home"))
+    assert (home["me"]["name"], home["friends"], home["unfinished"]) == (None, [], None)
+
+
+def test_deleting_an_account_leaves_no_rows(me):
+    told(me, "Cab", 600_00, people=["Rahul", "Tara"])
+    friend = rows(me)["Rahul"]["id"]
+    ok(me.post("/api/groups", json={"name": "Goa", "friends": [friend]}), 201)
+    ok(me.post("/api/invites", json={"friend": friend}), 201)
+    ok(me.post("/api/payments", json={"by": friend, "to": "me", "amount": 50_00}), 201)
+    assert me.delete("/api/me").status_code == 204
+    with engine.connect() as db:
+        tables = Base.metadata.sorted_tables
+        left = [table.name for table in tables if db.scalar(select(exists(select(table))))]
+    assert left == []

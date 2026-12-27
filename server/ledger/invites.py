@@ -64,13 +64,12 @@ def make_invite(body: InviteFor, request: Request, user: CurrentUser, db: Db) ->
         token = secrets.token_urlsafe(16)
         invite = Invite(token=token, user_id=user.id, friend_id=body.friend, group_id=body.group)
         db.add(invite)
-    url, language = (
-        str(request.url_for("invite_page", token=invite.token)),
-        user.talk.get("language", "en-IN"),
-    )
+    url = str(request.url_for("invite_page", token=invite.token))
+    language = user.talk.get("language", "en-IN")
     db.commit()
-    who, what = (f"Hi {friend.name}", "what we split") if friend else ("Hi all", f"{group.name}'s expenses")
-    text = in_their_language(f"{who}, I'm keeping {what} on PaiSay. Join me here:", language)
+    # Nothing about "I" in it, because many languages would then have to say if that's a man or a woman
+    text = f"Hi {friend.name}, our shared expenses are" if friend else f"Hi all, {group.name}'s expenses are"
+    text = in_their_language(f"{text} on PaiSay. Join here:", language)
     return InviteLink(url=url, message=f"{text} {url}")
 
 

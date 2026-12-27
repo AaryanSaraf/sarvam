@@ -43,6 +43,15 @@ def table(people="", extras=(), paid_by=None, **had) -> Draft:
     return Draft(people=everyone, items=items, extras=[tax, *extras], total=1764_00, paid_by=paid_by)
 
 
+def everyone(people: str) -> dict:
+    """Every dish, shared equally."""
+    names = people.split()
+    return {
+        short: ", ".join(f"{name} {Fraction(quantity, len(names))}" for name in names)
+        for short, _, quantity, *_ in DISHES
+    }
+
+
 CASHBACK = Extra(id="x2", kind="cashback", name="Cashback", amount=50_00)
 MINE = Extra(id="x2", kind="discount", name="Discount", amount=500_00, people=[ME])
 HOW_PAID = "Who paid, and was it the full ₹1,764, or was there a discount, tip or cashback?"
@@ -284,6 +293,32 @@ CASES = [
             jamun="Me 1, Rahul 1",
         ),
     ),
+    # We all shared everything, and who paid, in one go
+    (
+        "Everything was shared by me, Rahul, Tara and Vikram. I paid",
+        table(),
+        START,
+        dict(everyone("Me Rahul Tara Vikram"), payer="Me"),
+    ),
+    (
+        "sab kuch humne share kiya, main, Rahul, Tara aur Vikram",
+        table(),
+        START,
+        everyone("Me Rahul Tara Vikram"),
+    ),
+    (
+        "हम तीनों ने सब share किया, मैं, Rahul और Tara, मैंने pay किया",
+        table(),
+        START,
+        dict(everyone("Me Rahul Tara"), payer="Me"),
+    ),
+    (
+        "எல்லாத்தையும் நாங்க மூணு பேரும் share பண்ணோம், நான், Rahul, Tara. நான் pay பண்ணேன்",
+        table(),
+        START,
+        dict(everyone("Me Rahul Tara"), payer="Me"),
+    ),
+    ("maine sab ka pay kiya", table("Rahul"), WHO_PAID, dict(payer="Me")),
     (
         "Total mein se 200 kam karwa liye the manager se, aur waiter ko 50 diye alag se",
         table("Rahul"),

@@ -5,11 +5,11 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from server.db import Db
-from server.models import User
+from server.models import Expense, Payment, User
 
 COOKIE = "ledger"
 ONE_YEAR = 365 * 24 * 60 * 60
@@ -46,6 +46,18 @@ def current_user(request: Request, response: Response, db: Db) -> User:
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+@router.delete("/me", status_code=204)
+def delete_me(user: CurrentUser, db: Db, response: Response) -> None:
+    """Everything they have here goes with them. Friends they were connected to keep what they added
+    themselves, under the name they'd given."""
+    # These first, because a friend can't go while something still counts them
+    for kind in (Expense, Payment):
+        db.execute(delete(kind).where(kind.user_id == user.id))
+    db.delete(user)
+    db.commit()
+    response.delete_cookie(COOKIE)
 
 
 @router.get("/me")

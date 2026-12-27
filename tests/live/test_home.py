@@ -187,3 +187,17 @@ def test_a_correction_is_not_an_undo(client, goa, said):  # noqa: F811
     split = say(client, "நேத்து cab-க்கு நான் 630 ரூபாய் குடுத்தேன், Rahul-உம் Priya-வும் கூட வந்தாங்க")["split"]
     after = ok(client.post(f"/api/splits/{split['id']}/say", json={"text": said}))
     assert (after["sums"]["total"], set(shares(after))) == (630_00, {"Me", "Rahul", "Priya", "Karan"})
+
+
+@pytest.mark.parametrize(
+    ("said", "there"),
+    [
+        ("Raul, Abhi and I had lunch for 600, I paid", {"Raul", "Abhi"}),
+        ("अभिषेक, राजू और मैं, चाय 60, मैंने दिए", {"Abhishek", "Raju"}),
+        ("राजू और राहुल के साथ चाय, 60, मैंने दिए", {"Raju", "Rahul"}),
+        ("ಶ್ರೇಯಾ ಮತ್ತು ನಾನು, ಆಟೋ 80, ನಾನು ಕೊಟ್ಟೆ", {"Shreya"}),
+    ],
+)
+def test_only_the_people_named_are_on_it(client, said, there):
+    told(client, "Tea", 40_00, people=["Rahul", "Abhishek", "Shreya"])
+    assert set(shares(say(client, said)["split"])) == {"Me", *there}

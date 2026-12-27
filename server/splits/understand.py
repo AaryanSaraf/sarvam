@@ -35,16 +35,16 @@ _TOPICS = {
     "paid": "Does speaker_said state the final amount that was actually paid, as a number?",
     "payer": "Does speaker_said say who paid the bill for the table, like 'maine pay kiya' or 'Rahul ne bill "
     "bhara'? It can be someone who isn't in people.",
-    "besides_paying": "Apart from who paid and how much, does speaker_said say anything about dishes, or "
-    "correct how a name is spelled?",
+    "besides_paying": "Apart from who paid and how much, does speaker_said say anything about who had or "
+    "shared what, about dishes, or correct how a name is spelled?",
     "bill": "Does the speaker say the bill has a mistake in it, like a wrong price, a wrong count, or a dish "
     "missing or not ordered? Telling who had what is not a mistake in the bill.",
     "one_word_two_items": "Is it unclear which item on the bill the speaker means, because the word they use "
     "fits two or more of the items?",
     "rest": "Does the speaker say who had all the other items on the bill, like 'baaki sab', 'uske alawa sab "
     "kuch' or 'everything else'? What's left of just one dish doesn't count.",
-    "whole": "Does the speaker talk about the whole bill at once, like 'split it all equally', 'sab kuch "
-    "barabar' or 'everything was mine', without naming dishes?",
+    "whole": "Does the speaker say how the whole bill is shared, like 'split it all equally', 'sab kuch "
+    "barabar', 'we shared everything' or 'everything was mine', without naming dishes?",
     "refers_back": "Does speaker_said point back to something said earlier with a word like he, she, they, "
     "usne, unhone, that, same or wahi, instead of naming it?",
     "who_is_meant": "Would someone who only hears speaker_said, and knows the people and the bill, be left "
@@ -97,7 +97,8 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
         if topic["payer"] >= LIKELY:
             payer = pool.submit(_extract, PAYER, base, turn)
         # "Rahul" after "Who paid?" also sounds like he had something, or like a new name for someone
-        only_paying = payer and topic["besides_paying"] < 0.4
+        # It scores 0.29 or more when they also say who shared, and 0.04 or less when they don't
+        only_paying = payer and topic["besides_paying"] < 0.15
         question = ""
         # "Split it all equally" doesn't sound like eating. But with money it can be about the tip
         about_who = ("who", "names", "rest") if money else ("who", "names", "rest", "whole")
@@ -114,7 +115,7 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
 def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn, language: str) -> str:
     """Returns a question for the speaker, if there is one."""
     unclear = topic["one_word_two_items"] >= 0.3 or topic["waiter_would_ask"] >= 0.85
-    rest, whole = topic["rest"] >= 0.7, topic["whole"] >= 0.7
+    rest, whole = topic["rest"] >= 0.7, topic["whole"] >= LIKELY
     ask_in = _ASK_IN.format(LANGUAGES[language])
     could_be = _fits_several(base, turn.said) if unclear else {}
     hints = [_REST] * rest
@@ -148,6 +149,11 @@ def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn
         changes.add_who(who, named=named or None)
         if named:
             changes.swept |= {item.id for item in changes.draft.items if item.id not in named}
+
+    if whole and _is_all_shared(changes.draft):
+        # Prism heard the whole bill, and 105B gave every dish to the same people. Asked about one dish at
+        # a time, Prism would say that nobody mentioned it
+        changes.swept |= {item.id for item in changes.draft.items}
 
     # Someone who left took no part in what was noted before either
     before = Changes(base)
@@ -517,6 +523,12 @@ def _about_shares(draft: Draft, item: Item, old: Item) -> dict[str, str]:
                 f"{item.name} along with {had_it}, with no fraction or percentage?"
             )
     return questions
+
+
+def _is_all_shared(draft: Draft) -> bool:
+    """Whether the same people shared every dish equally."""
+    people = [*draft.items[0].had] if draft.items else []
+    return bool(people) and all(item.had == _evenly(item, people) and not item.pieces for item in draft.items)
 
 
 def _evenly(item: Item, people: list[str]) -> dict[str, Fraction]:

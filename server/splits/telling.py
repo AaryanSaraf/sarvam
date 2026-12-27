@@ -87,8 +87,7 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         state = around.known.state() | {"noted_before": noted} | turn.state()
         picks = {"kind": (_KIND, CATEGORIES), "language": (_LANGUAGE, LANGUAGES)}
         routed = pool.submit(decide_several, state, _TOPICS, picks)
-        # Not who their friends are: with the list it writes Rahul for Raju, or leaves Raju out
-        groups = Known((), tuple((name, ()) for name, _ in around.known.groups))
+        groups = [name for _, name, _ in around.groups]
         heard = pool.submit(ask_json, told_conversation(noted, groups, turn), max_tokens=400)
         topic, picked = routed.result()
         spoken = picked["language"][0] if picked["language"][1] >= 0.6 else language
@@ -99,7 +98,7 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         told = check(spelt_like_friends(told, turn.said, around), draft, state, around)
         apply(changes, told, around)
         # "No, Karan was there too" can score 0.7 as well, but it changes something
-        if topic["undo"] >= (LIKELY if changes.draft == draft else 0.8):
+        if topic["undo"] >= (LIKELY if _same(changes.draft, draft) else 0.8):
             return Understood(Changes(draft), spoken, "", undo=True)
         if told.what or not draft.items:
             kind, sure = picked["kind"]
@@ -107,6 +106,11 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         if money:
             note_money(changes, money.result(), {**topic, "paid": 0.0, "bill": 0.0}, turn)
     return Understood(changes, spoken, "")
+
+
+def _same(one: Draft, other: Draft) -> bool:
+    """105B can write down the day again, even when it's only the one we told it."""
+    return one.model_dump(exclude={"day"}) == other.model_dump(exclude={"day"})
 
 
 def describe(draft: Draft, around: Around) -> str:
@@ -191,13 +195,15 @@ def check(told: Told, draft: Draft, state: dict, around: Around) -> Told:
     said = state["speaker_said"]
     heard = {name.casefold() for name in told.people}
     out = {name.casefold() for name in kept.not_in}
+    newcomers = {name[0].casefold() for name in told.people if name and name not in (*around.friends, *here)}
     kept.people = [name for name in told.people if name.casefold() in ("me", *_EVERYONE)]
     for n, name in enumerate(names):
         if name.casefold() in heard:
             in_it = max(chance[f"in {n}"], chance[f"in_too {n}"]) >= LIKELY
         else:
             in_it = chance[f"in {n}"] >= _ENOUGH["missed"] and name != kept.paid_by
-            in_it = in_it and _as_said(name, said) is None  # "Abhi" was heard, and that isn't Abhishek yet
+            # "Abhi" was heard, and that isn't Abhishek yet. Nor is Rahul in it because Raju is
+            in_it = in_it and _as_said(name, said) is None and name[0].casefold() not in newcomers
         if name.casefold() in heard and name in around.friends and name not in here:
             as_said = _as_said(name, said)
             name, in_it = as_said or name, in_it or bool(as_said)

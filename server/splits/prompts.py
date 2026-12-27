@@ -442,7 +442,7 @@ shares: only when it isn't shared equally: a list of people, each with one of th
   amount: what each of these people's part comes to.
   percent: their part of the total.
   parts: "2" for twice as much as the others, "1/2" for half as much.
-A name can be new. Write what you heard, and never a listed friend whose name only sounds a little like it."""
+Write every name the way you heard it."""
 
 
 @dataclass(frozen=True)
@@ -461,22 +461,22 @@ class Known:
         return {"friends": [*self.friends], "groups": [name for name, _ in self.groups]}
 
 
-def told_conversation(noted: str, known: Known, turn: Turn) -> list[dict]:
+def told_conversation(noted: str, groups: list[str], turn: Turn) -> list[dict]:
+    """Without who their friends are: with a list of them it writes Rahul for Raju, or leaves Raju out."""
     return [
         {"role": "system", "content": _TOLD},
         *_TOLD_EXAMPLES,
-        {"role": "user", "content": _told_turn(noted, known, turn)},
+        {"role": "user", "content": _told_turn(noted, groups, turn)},
     ]
 
 
-def _told_turn(noted: str, known: Known, turn: Turn) -> str:
-    return f"Noted: {noted}\n{known.lines()}\nYou asked: {turn.asked}\nThey said: {turn.said}"
+def _told_turn(noted: str, groups: list[str], turn: Turn) -> str:
+    return f"Noted: {noted}\nGroups: {', '.join(groups) or 'none yet'}\nYou asked: {turn.asked}\nThey said: {turn.said}"
 
 
 def _told_example(said: str, reply: dict, noted: str = "nothing", asked: str = "What was it?") -> list[dict]:
-    known = Known(("Neha", "Vikram"), (("Manali", ("Neha", "Vikram")), ("Office", ("Neha",))))
     return [
-        {"role": "user", "content": _told_turn(noted, known, Turn(asked, said))},
+        {"role": "user", "content": _told_turn(noted, ["Manali", "Office"], Turn(asked, said))},
         {"role": "assistant", "content": json.dumps(reply, ensure_ascii=False, separators=(",", ":"))},
     ]
 
