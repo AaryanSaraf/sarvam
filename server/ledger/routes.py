@@ -17,7 +17,7 @@ from server.ledger.groups import GroupEdit, PersonName, find_friend, find_group,
 from server.ledger.pay import UPI_ID, new_link
 from server.ledger.paybacks import owed_between, parts, pay, take_back
 from server.ledger.saving import join
-from server.models import Expense, Group, GroupMember, Split, User
+from server.models import Expense, Friend, Group, GroupMember, Split, User
 from server.splits.draft import ME, MOST_MONEY, Draft, Face
 from server.splits.replies import in_their_language, rupees
 from server.splits.sums import work_out
@@ -78,26 +78,46 @@ def change_me(body: Me, user: CurrentUser, db: Db) -> Me:
 # --- Friends
 
 
-@router.get("/friends/{friend_id}")
-def show_friend(friend_id: uuid.UUID, user: CurrentUser, db: Db) -> Answer:
-    find_friend(db, user, friend_id)
-    return about_friend(Book(db, user), str(friend_id))
-
-
 class FriendEdit(BaseModel):
     name: PersonName
-    face: Face | None
+    face: Face | None = None
+
+
+@router.get("/friends/{friend_id}")
+def show_friend(friend_id: uuid.UUID, user: CurrentUser, db: Db) -> Answer:
+    book = Book(db, user)
+    if str(friend_id) not in book.friends:
+        raise HTTPException(404, "There's no friend here.")
+    return about_friend(book, str(friend_id))
+
+
+@router.post("/friends", status_code=201)
+def add_friend(body: FriendEdit, user: CurrentUser, db: Db) -> FriendView:
+    friends = people.friends_of(db, user.id)
+    _is_free(body.name, friends)
+    friend = Friend(user_id=user.id, name=body.name, face=body.face, colour=people.free_colour(friends))
+    db.add(friend)
+    db.commit()
+    return Book(db, user).friend(str(friend.id))
+
+
+def _is_free(name: str, friends: list[Friend]) -> None:
+    if any(name.casefold() in (one.name.casefold(), shown.casefold()) for one, shown in _called(friends)):
+        raise HTTPException(409, f"You already have a friend called {name}.")
+
+
+def _called(friends: list[Friend]) -> list[tuple[Friend, str]]:
+    names = people.shown(friends)
+    return [(one, names[one.id]) for one in friends]
 
 
 @router.put("/friends/{friend_id}")
 def change_friend(friend_id: uuid.UUID, body: FriendEdit, user: CurrentUser, db: Db) -> FriendView:
     friend = find_friend(db, user, friend_id)
-    others = [one for one in people.friends_of(db, user.id) if one.id != friend.id]
-    if any(one.name.casefold() == body.name.casefold() for one in others):
-        raise HTTPException(409, f"You already have a friend called {body.name}.")
+    _is_free(body.name, [one for one in people.friends_of(db, user.id) if one.id != friend.id])
     friend.name, friend.face = body.name, body.face
     db.commit()
-    return FriendView.model_validate(friend, from_attributes=True)
+    return Book(db, user).friend(str(friend_id))
 
 
 # --- Groups
@@ -112,8 +132,10 @@ def add_group(body: GroupEdit, user: CurrentUser, db: Db) -> GroupPage:
 
 @router.get("/groups/{group_id}")
 def show_group(group_id: uuid.UUID, user: CurrentUser, db: Db) -> GroupPage:
-    find_group(db, user, group_id)
-    return Book(db, user).group_page(str(group_id))
+    book = Book(db, user)
+    if str(group_id) not in book.groups:
+        raise HTTPException(404, "There's no group here.")
+    return book.group_page(str(group_id))
 
 
 @router.put("/groups/{group_id}")
@@ -165,14 +187,14 @@ class Paid(BaseModel):
 def add_payment(body: Paying, user: CurrentUser, db: Db) -> Paid:
     book = Book(db, user)
     for one in (body.by, body.to):
-        if one != ME and one not in book.friends:
+        if one != ME and (one not in book.friends or not book.friends[one].row):
             raise HTTPException(404, "There's no friend here.")
     if body.group and str(body.group) not in book.groups:
         raise HTTPException(404, "There's no group here.")
     if body.by == body.to:
         raise HTTPException(422, "Nobody can pay themselves back.")
     where = str(body.group) if body.group else "all"
-    batch = pay(db, user, parts(book, body.by, body.to, body.amount, where))
+    batch = pay(db, user, book, parts(book, body.by, body.to, body.amount, where))
     db.commit()
     return Paid(batch=batch)
 

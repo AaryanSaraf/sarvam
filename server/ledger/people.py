@@ -9,12 +9,13 @@ import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.models import Friend, User
-from server.splits.draft import ME, Draft, Person
+from server.splits.draft import ME, Draft, Face, Person
 
 COLOURS = range(2, 9)  # 1 is the guest's own
 
@@ -23,11 +24,44 @@ def friends_of(db: Session, user_id: uuid.UUID) -> list[Friend]:
     return list(db.scalars(select(Friend).where(Friend.user_id == user_id).order_by(Friend.created_at)))
 
 
-def find(friends: Iterable[Friend], name: str) -> Friend | None:
-    """By their whole name, or their first name when only one friend has it."""
-    friends, name = list(friends), _clean(name)
-    whole = [friend for friend in friends if _clean(friend.name) == name]
-    first = [friend for friend in friends if _clean(friend.name).split()[0] == name]
+@dataclass(frozen=True)
+class Someone:
+    """A person on the guest's screens: a friend of theirs, or someone they only share an expense with."""
+
+    id: uuid.UUID
+    name: str
+    called: str
+    """What the guest calls them. The same as their name until they're connected and chose another."""
+    colour: int
+    face: Face | None
+    on_paisay: bool
+    mine: bool
+    """In the guest's own list. The others can be seen and paid back, not changed."""
+    row: uuid.UUID | None
+    """The friend this is in the tables, theirs or somebody else's, to note a payment to."""
+
+
+def shown(friends: Iterable[Friend]) -> dict[uuid.UUID, str]:
+    """What each friend goes by on screen: the username they chose, once they're connected. If that's
+    another friend's name already, it stays what the guest calls them."""
+    chosen = {one.id: (one.account.name if one.account else None) or one.name for one in friends}
+    count = Counter(_clean(name) for name in chosen.values())
+    return {one.id: chosen[one.id] if count[_clean(chosen[one.id])] == 1 else one.name for one in friends}
+
+
+def someone(friend: Friend, name: str, mine: bool = True) -> Someone:
+    face = friend.face or (friend.account.face if friend.account else None)
+    there = friend.account_id is not None
+    return Someone(friend.id, name, friend.name, friend.colour, face, there, mine, friend.id)
+
+
+def find(friends: Sequence[Friend], name: str) -> Friend | None:
+    """By their whole name, or their first name when only one friend has it. Both what the guest calls
+    them and the username they chose will do."""
+    name, names = _clean(name), shown(friends)
+    known = [(friend, {_clean(friend.name), _clean(names[friend.id])}) for friend in friends]
+    whole = [friend for friend, called in known if name in called]
+    first = [friend for friend, called in known if name in {one.split()[0] for one in called}]
     return whole[0] if whole else first[0] if len(first) == 1 else None
 
 
@@ -39,7 +73,7 @@ def sounding_like(friends: Iterable[Friend], name: str) -> list[Friend]:
 
 def recognise(draft: Draft, friends: Sequence[Friend]) -> None:
     """Marks which people on a split are friends, and gives everyone a colour that stays theirs."""
-    here = {friend.id: friend for friend in friends}
+    here, names = {friend.id: friend for friend in friends}, shown(friends)
     others = [person for person in draft.people if person.id != ME]
     taken = {person.friend for person in others if person.friend in here}
     for person in others:
@@ -49,7 +83,8 @@ def recognise(draft: Draft, friends: Sequence[Friend]) -> None:
         person.friend = friend.id if friend else None
         if friend:
             taken.add(friend.id)
-            person.name, person.colour, person.face = friend.name, friend.colour, friend.face
+            person.name, person.colour = names[friend.id], friend.colour
+            person.face = someone(friend, person.name).face
     for person in draft.people:
         if person.id == ME:
             person.friend, person.colour = None, 1

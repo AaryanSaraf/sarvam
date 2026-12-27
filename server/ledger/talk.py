@@ -319,12 +319,12 @@ class Conversation:
         return self._reply("group", reply, text, asks=True, group=self.group_card(self.talk.waiting))
 
     def group_card(self, waiting: GroupWaiting) -> GroupCard:
-        friends, shown = list(self.book.friends.values()), []
+        friends, shown = people.friends_of(self.db, self.user.id), []
         for name in waiting.people:
             friend = people.find(friends, name)
             colour = friend.colour if friend else people.free_colour(friends, shown)
-            view = friend and FriendView.model_validate(friend, from_attributes=True)
-            shown.append(NewPerson(name=friend.name if friend else name, friend=view, colour=colour))
+            view = friend and self.book.friend(str(friend.id))
+            shown.append(NewPerson(name=view.name if view else name, friend=view, colour=colour))
         return GroupCard(name=waiting.name, cover=next_cover(self.book.groups.values()), people=shown)
 
     # --- Yes, no and undo
@@ -349,10 +349,9 @@ class Conversation:
             remind = Remind(friend=waiting.friend, group=waiting.group)
             return self._reply("remind", "OK.", text, remind=remind)
         if isinstance(waiting, PaybackWaiting):
-            paid = parts(
-                Book(self.db, self.user), waiting.by, waiting.to, waiting.amount, waiting.group or "all"
-            )
-            self.talk.saved = Saved(kind="payment", id=pay(self.db, self.user, paid))
+            book = Book(self.db, self.user)
+            paid = parts(book, waiting.by, waiting.to, waiting.amount, waiting.group or "all")
+            self.talk.saved = Saved(kind="payment", id=pay(self.db, self.user, book, paid))
         else:
             group = make_group(self.db, self.user, GroupEdit(name=waiting.name, new=waiting.people))
             self.talk.saved = Saved(kind="group", id=group.id)

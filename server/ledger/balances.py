@@ -7,13 +7,21 @@ agreed to that, so there it's only ever between the two people it happened to.
 """
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Literal
 
 from server.splits.draft import ME
 
 NO_GROUP = None
+
+Order = Callable[[str | None, str], str]
+"""How to order the people in a group when amounts are the same. Two people looking at one group know its
+people by different ids, and both have to come to the same payments."""
+
+
+def by_id(group: str | None, who: str) -> str:
+    return who
 
 
 @dataclass(frozen=True)
@@ -64,19 +72,26 @@ def nets(spent: Iterable[Spent], paid: Iterable[Paid]) -> dict[str, int]:
     return dict(net)
 
 
-def settle(net: dict[str, int]) -> list[Transfer]:
+def settle(net: dict[str, int], place: Callable[[str], str] = str) -> list[Transfer]:
     """Payments that clear everyone. Each one clears at least one person and the last clears two, so
     there are always fewer payments than people."""
     owed = {who: amount for who, amount in net.items() if amount > 0}
     owing = {who: -amount for who, amount in net.items() if amount < 0}
 
     def most(amounts: dict[str, int]) -> str:
-        return max(amounts, key=lambda who: (amounts[who], who))  # by id on a tie, so it never jumps about
+        return max(
+            amounts, key=lambda who: (amounts[who], place(who))
+        )  # the same on a tie, so it never jumps about
 
     transfers = []
     while owing:
         # Someone who owes just what another is owed clears both at once
-        exact = ((by, to) for by in sorted(owing) for to in sorted(owed) if owing[by] == owed[to])
+        exact = (
+            (by, to)
+            for by in sorted(owing, key=place)
+            for to in sorted(owed, key=place)
+            if owing[by] == owed[to]
+        )
         by, to = next(exact, None) or (most(owing), most(owed))
         amount = min(owing[by], owed[to])
         transfers.append(Transfer(by, to, amount))
@@ -84,10 +99,14 @@ def settle(net: dict[str, int]) -> list[Transfer]:
             amounts[who] -= amount
             if not amounts[who]:
                 del amounts[who]
-    return sorted(transfers, key=lambda one: (-one.amount, one.by, one.to))
+    return sorted(transfers, key=lambda one: (-one.amount, place(one.by), place(one.to)))
 
 
-def with_me(spent: list[Spent], paid: list[Paid]) -> dict[str, dict[str | None, int]]:
+def settle_group(group: str, spent: list[Spent], paid: list[Paid], order: Order = by_id) -> list[Transfer]:
+    return settle(nets(_only(spent, group), _only(paid, group)), lambda who: order(group, who))
+
+
+def with_me(spent: list[Spent], paid: list[Paid], order: Order = by_id) -> dict[str, dict[str | None, int]]:
     """What each friend owes the guest, by group. Below zero is what the guest owes them. Friends who are
     all settled aren't in it."""
     owes: dict[str, dict[str | None, int]] = defaultdict(lambda: defaultdict(int))
@@ -107,7 +126,7 @@ def with_me(spent: list[Spent], paid: list[Paid]) -> dict[str, dict[str | None, 
                 elif one.by == ME:
                     owes[one.to][group] += one.amount
         else:
-            for transfer in settle(nets(here, back)):
+            for transfer in settle_group(group, here, back, order):
                 if transfer.to == ME:
                     owes[transfer.by][group] += transfer.amount
                 elif transfer.by == ME:
@@ -116,7 +135,9 @@ def with_me(spent: list[Spent], paid: list[Paid]) -> dict[str, dict[str | None, 
     return {who: by for who, by in left.items() if by}
 
 
-def why(by: str, to: str, group: str | None, spent: list[Spent], paid: list[Paid]) -> list[Reason]:
+def why(
+    by: str, to: str, group: str | None, spent: list[Spent], paid: list[Paid], order: Order = by_id
+) -> list[Reason]:
     """Why `by` owes `to` what they do in this group, or outside any."""
     here, back = _only(spent, group), _only(paid, group)
     reasons = []
@@ -138,7 +159,7 @@ def why(by: str, to: str, group: str | None, spent: list[Spent], paid: list[Paid
         elif one.to == by and (between_them or group is not NO_GROUP):
             reasons.append(Reason("payment", one.id, one.amount))
     if group is not NO_GROUP:
-        for transfer in settle(nets(here, back)):
+        for transfer in settle_group(group, here, back, order):
             if transfer.by == by and transfer.to != to:
                 reasons.append(Reason("other", transfer.to, -transfer.amount))
             elif transfer.to == by and transfer.by != to:

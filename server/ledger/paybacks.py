@@ -46,11 +46,12 @@ def parts(book: Book, by: str, to: str, amount: int, group: str | None = "all") 
     return [*found, (NO_GROUP, by, to, left)] if left else found
 
 
-def pay(db: Session, user: User, paid: list[Part]) -> uuid.UUID:
+def pay(db: Session, user: User, book: Book, paid: list[Part]) -> uuid.UUID:
     batch = uuid.uuid4()
     for group, by, to, amount in paid:
-        payment = Payment(user_id=user.id, batch=batch, group_id=_id(group), amount=amount, day=today())
-        payment.paid_by, payment.paid_to = _id(by), _id(to)
+        where = uuid.UUID(group) if group else None
+        payment = Payment(user_id=user.id, batch=batch, group_id=where, amount=amount, day=today())
+        payment.paid_by, payment.paid_to = (None if one == ME else book.friends[one].row for one in (by, to))
         db.add(payment)
     return batch
 
@@ -61,7 +62,3 @@ def take_back(db: Session, user: User, batch: uuid.UUID) -> bool:
     for row in rows:
         db.delete(row)
     return bool(rows)
-
-
-def _id(key: str | None) -> uuid.UUID | None:
-    return None if key in (None, ME) else uuid.UUID(key)

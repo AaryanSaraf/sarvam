@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from server import guests
 from server.config import sarvam_key
 from server.db import Db
-from server.ledger import pay
+from server.ledger import invites, pay
 from server.ledger import routes as ledger
 from server.ledger import talk as home
 from server.sarvam import SarvamProblem
@@ -25,6 +25,7 @@ app.include_router(splits.router)
 app.include_router(ledger.router)
 app.include_router(home.router)
 app.include_router(pay.router)
+app.include_router(invites.router)
 
 
 @app.exception_handler(SarvamProblem)

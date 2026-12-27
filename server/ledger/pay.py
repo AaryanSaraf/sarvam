@@ -1,5 +1,5 @@
-"""The page a friend sees when they open a payment link. It's the only web page PaiSay keeps, because
-they don't have the app. It shows one amount, and nothing else about anyone's ledger."""
+"""The page a friend sees when they open a payment link. This and the one an invite
+opens are the only web pages PaiSay keeps, because they may not have the app. It shows one amount, and nothing else about anyone's ledger."""
 
 import re
 import secrets
@@ -21,7 +21,7 @@ router = APIRouter(include_in_schema=False)
 FONT = Path(__file__).parent / "static" / "anek-latin.woff2"
 UPI_ID = re.compile(r"[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,30}")
 
-_HEADERS = {
+HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -60,7 +60,7 @@ def page(token: str, db: Db) -> HTMLResponse:
     link = db.get(PaymentLink, token)
     if not link:
         body = "<h1>This link doesn't work</h1><p>Ask your friend to send it again.</p>"
-        return HTMLResponse(_page("PaiSay", body), 404, _HEADERS)
+        return HTMLResponse(web_page("PaiSay", body), 404, HEADERS)
     name, amount = escape(link.name), rupees(link.amount)
     since = select(func.sum(Payment.amount)).where(
         Payment.user_id == link.user_id,
@@ -72,7 +72,7 @@ def page(token: str, db: Db) -> HTMLResponse:
         body = (
             f"<h1>Paid</h1><p class=amount>{amount}</p><p>{name} has noted that you paid this. Thank you.</p>"
         )
-        return HTMLResponse(_page(f"Paid {amount}", body), headers=_HEADERS)
+        return HTMLResponse(web_page(f"Paid {amount}", body), headers=HEADERS)
     address = escape(upi(link))
     qr = segno.make(upi(link), error="m").svg_data_uri(scale=6, border=2, dark="#17140f", light="#ffffff")
     body = f"""<h1>Pay {name}</h1>
@@ -82,10 +82,10 @@ def page(token: str, db: Db) -> HTMLResponse:
 <p>Or scan this from another phone.</p>
 <p class=id>UPI ID<br><strong>{escape(link.upi_id)}</strong></p>
 <p class=small>Check the name in your UPI app before you pay. {name} hears about it from you, not from this page.</p>"""
-    return HTMLResponse(_page(f"Pay {name} {amount}", body), headers=_HEADERS)
+    return HTMLResponse(web_page(f"Pay {name} {amount}", body), headers=HEADERS)
 
 
-def _page(title: str, body: str) -> str:
+def web_page(title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang=en>
 <meta charset=utf-8>

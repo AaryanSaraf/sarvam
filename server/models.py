@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -19,7 +19,7 @@ class User(Base):
     # sha256 of the cookie, so a leaked database can't be used to open ledgers
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # What friends see on a payment link, and where the money goes. Asked for with the first link
+    # The username connected friends see, also shown on payment links. The UPI ID is where the money goes
     name: Mapped[str | None] = mapped_column(String(30))
     upi_id: Mapped[str | None] = mapped_column(String(100))
     face: Mapped[str | None] = mapped_column(String(10))
@@ -51,12 +51,20 @@ class Split(Base):
 
 
 class Friend(Base):
-    """Someone a guest splits with. Friends don't have the app: this is only the guest's note of them."""
+    """Someone a guest splits with. It's the guest's own note of them until they accept an invite. Then it
+    also says whose account they are, and they see the expenses they're part of."""
 
     __tablename__ = "friends"
+    # One person can't be two of the same guest's friends
+    __table_args__ = (UniqueConstraint("user_id", "account_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    account: Mapped[User | None] = relationship(foreign_keys=account_id, lazy="joined")
+    # What the guest calls them, which goes on working when they talk
     name: Mapped[str] = mapped_column(String(30))
     # 1 to 8, as in the app's tokens. 1 is the guest's own
     colour: Mapped[int]
@@ -149,4 +157,19 @@ class PaymentLink(Base):
     # As they were when it was sent, so changing them later can't redirect a link that's already out
     name: Mapped[str] = mapped_column(String(30))
     upi_id: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Invite(Base):
+    """A link that connects a friend to their own account, or everyone in a group to theirs. Whoever opens
+    it says which name is them. A name is taken once that friend has an account."""
+
+    __tablename__ = "invites"
+
+    # Unguessable, because anyone with the address can take a name that's free
+    token: Mapped[str] = mapped_column(String(43), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # One of these two
+    friend_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("friends.id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

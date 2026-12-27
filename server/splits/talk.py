@@ -94,6 +94,8 @@ class View(BaseModel):
     group: GroupView | None
     saved: Literal["no", "changed", "yes"]
     """ "changed" when it's different from what was saved, and that still counts."""
+    by: str | None = None
+    """The friend who added it, when it wasn't the guest. Then only that friend can change it."""
 
 
 def view(db: Session, split: Split) -> View:

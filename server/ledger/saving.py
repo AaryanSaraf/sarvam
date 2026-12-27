@@ -17,6 +17,7 @@ from server.models import (
     ExpenseShare,
     Friend,
     GroupMember,
+    Invite,
     Payment,
     PaymentLink,
     Split,
@@ -126,8 +127,9 @@ def _forget_unused(db: Session, user: User, friends: set[uuid.UUID]) -> None:
                     exists().where(or_(Payment.paid_by == friend.id, Payment.paid_to == friend.id)),
                     exists().where(GroupMember.friend_id == friend.id),
                     exists().where(PaymentLink.friend_id == friend.id),
+                    exists().where(Invite.friend_id == friend.id),
                 )
             )
         )
-        if not used:
+        if not used and not friend.account_id:
             db.delete(friend)

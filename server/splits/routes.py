@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from server.db import Db, engine
 from server.guests import COOKIE, CurrentUser, find_user
-from server.ledger import people, saving
+from server.ledger import people, saving, shared
 from server.ledger.groups import find_group
 from server.listening import aloud, listen
 from server.models import Friend, GroupMember, Split, User
@@ -173,6 +173,8 @@ def earlier(user: CurrentUser, db: Db) -> list[Earlier]:
 
 @router.get("/{split_id}")
 def show(split_id: uuid.UUID, user: CurrentUser, db: Db) -> View:
+    if theirs := shared.view(db, user, split_id):
+        return theirs
     split = find(db, user, split_id)
     if split.stage == "reading" and split.id not in reading:
         db.refresh(split)  # it may have finished between the two checks
