@@ -227,7 +227,7 @@ export const disconnect = (friend: string) => send<void>(`/friends/${friend}/acc
 export const makeInvite = (who: { friend: string } | { group: string }) => send<{ url: string; message: string }>("/invites", "POST", who);
 export const getInvite = (token: string) => send<Invite>(`/invites/${token}`);
 /** `friend` is the name on the invite that's them. `maker` is who sent it, if they had them already. */
-export const takeName = (token: string, friend: string, maker: string | null) => send<{ friend: string }>(`/invites/${token}`, "POST", { friend, maker });
+export const takeName = (token: string, friend: string, maker: string | null) => send<{ friend: string; group: string | null }>(`/invites/${token}`, "POST", { friend, maker });
 export const getGroup = (id: string) => send<GroupPage>(`/groups/${id}`);
 export const makeGroup = (edit: GroupEdit) => send<GroupPage>("/groups", "POST", edit);
 export const changeGroup = (id: string, edit: GroupEdit) => send<GroupPage>(`/groups/${id}`, "PUT", edit);

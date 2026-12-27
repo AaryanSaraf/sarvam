@@ -180,7 +180,7 @@ function Spent({ group }: { group: GroupPage }) {
       ))}
       {!lines.length && (
         <Words tone={color.muted} style={{ textAlign: "center", marginTop: 40, paddingHorizontal: 24 }}>
-          Nothing spent here yet. Scan a bill or say what you spent, and it goes in this group.
+          {group.by ? "Nothing with you in it yet." : "Nothing spent here yet. Scan a bill or say what you spent, and it goes in this group."}
         </Words>
       )}
     </View>

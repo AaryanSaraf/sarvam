@@ -128,6 +128,8 @@ class Taking(BaseModel):
 class Taken(BaseModel):
     friend: uuid.UUID
     """Who sent it, in the list of whoever took the name."""
+    group: uuid.UUID | None
+    """The group it was for."""
 
 
 @router.post("/api/invites/{token}")
@@ -156,7 +158,7 @@ def take_name(token: str, body: Taking, user: CurrentUser, db: Db) -> Taken:
         db.add(them)
     me.account_id, them.account_id = user.id, maker.id
     db.commit()
-    return Taken(friend=them.id)
+    return Taken(friend=them.id, group=invite.group_id)
 
 
 def _open(db: Session, user: User, token: str) -> tuple[Invite, User]:

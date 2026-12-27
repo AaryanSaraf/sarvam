@@ -56,7 +56,6 @@ The receipts are in `~/Desktop/reference/large-receipt-image-dataset-SRD` and ar
 
 - You can't add an expense to a group a friend made. You can see it, get reminded and pay in it.
 - Two friends who turn out to be the same person can't be merged.
-- Opening an invite to a group ends on the friend's page, not the group's.
 - In dark mode there's a light flash when the app opens, and Android's own confirm box follows the phone's theme.
 
 **On a bill**

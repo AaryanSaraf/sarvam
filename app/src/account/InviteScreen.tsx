@@ -42,18 +42,16 @@ export function InviteScreen({ token }: { token: string }) {
     setChecked(true);
     if (!me || (isNameless && !name.trim()) || busy) return;
     setBusy(true);
-    let friend = "";
     const wrong = await attempt(async () => {
       if (home && isNameless) await changeMe({ ...home.me, name: name.trim() });
-      friend = (await takeName(token, me, maker)).friend;
+      const { friend, group } = await takeName(token, me, maker);
+      changeSettings({ welcomed: true });
+      toast({ text: `You and ${by} are connected` });
+      nav.replace(group ? { screen: "group", id: group } : { screen: "friend", id: friend });
     });
     setBusy(false);
     setProblem(wrong);
     ledgerChanged();
-    if (wrong) return;
-    changeSettings({ welcomed: true });
-    toast({ text: `You and ${by} are connected` });
-    nav.replace({ screen: "friend", id: friend });
   }
 
   return (

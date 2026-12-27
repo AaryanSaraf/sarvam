@@ -141,6 +141,19 @@ def test_a_name_is_taken_once(me, rahul):
     assert other.get("/api/invites/nothing").status_code == 404
 
 
+def test_joining_says_what_to_open_next(me, goa, rahul):  # noqa: F811
+    token = invite(me, group=goa["id"])
+    names = {one["name"]: one["id"] for one in ok(rahul.get(f"/api/invites/{token}"))["names"]}
+    joined = ok(rahul.post(f"/api/invites/{token}", json={"friend": names["Rahul"]}))
+    assert joined == {"friend": rows(rahul)["Aaryan"]["id"], "group": goa["id"]}
+    assert ok(rahul.get(f"/api/groups/{joined['group']}"))["by"] == "Aaryan"
+    karan = someone("karan.k")
+    alone = ok(
+        karan.post(f"/api/invites/{invite(me, friend=names['Karan'])}", json={"friend": names["Karan"]})
+    )
+    assert alone["group"] is None
+
+
 def test_a_username_comes_first(me, client):
     told(me, "Cab", 600_00, people=["Rahul"])
     token, friend = invite(me, friend=rows(me)["Rahul"]["id"]), rows(me)["Rahul"]["id"]
