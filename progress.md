@@ -11,8 +11,8 @@ Every step in `PLAN.md` up to 7 is written and committed on `main`. Nothing afte
 | --- | --- | --- |
 | 1 and 3, a bill by voice, faces landing as you talk | On the phone, with recorded Hindi and Tamil in place of the microphone | A real voice, the camera, spoken replies, TalkBack |
 | 4, saving, friends, Home | On the phone | On the phone: changing or removing something already saved |
-| 4a, accounts and shared expenses | In a browser copy of the app at 390x844, with four test accounts | On the phone, the real `paisay://` link, the share sheet. Google sign-in isn't built |
-| 4b, settings and dark mode | In the browser copy: every screen in light and dark, with the contrast of all its text measured | On the phone |
+| 4a, accounts and shared expenses | On the phone: opening a real `paisay://` invite, joining a friend and a group, an expense changed by the friend, the share sheet opening, "Did you mean Rahul?". The rest in a browser copy | Sending an invite, and opening one with the app closed: a developer build can't show that. Google sign-in isn't built |
+| 4b, settings and dark mode | On the phone: settings in light and dark, the other main screens in dark. In the browser copy: every screen in both, with contrast measured | Every screen in light on the phone |
 | 5, 6 and 7, telling it an expense, groups, questions | On the phone, typed and with recorded speech | A real voice, paying from a UPI app, scanning the QR code |
 | 2, live server | It runs old code, `ef82973` | The new app doesn't work with it |
 
@@ -20,7 +20,7 @@ The phone was a LAVA LXX504, 360x800, on Android 14, against the Mac's server an
 
 ## What needs the user
 
-1. **Update the Mac's own database.** The server on port 8000 gives errors until then: `uv run alembic upgrade head`.
+1. **Done on Dec 27:** the Mac's own database is on migration 0004.
 2. **Try it on the phone:** talk to it, scan with the camera, then settings, dark mode and inviting someone. For the Mac's server over USB: `adb reverse tcp:8000 tcp:8000`, then `EXPO_PUBLIC_SERVER=http://localhost:8000 npm --prefix app start`. `app/.env` points at the live server.
 3. **Say yes to pushing and deploying.** The live database needs the same `alembic upgrade head`.
 4. **Then the release APK** and the Rs 300 a day limit, which goes on before it's shared.
@@ -33,9 +33,9 @@ All with the real Sarvam, on 2026-12-27. `./init.sh live` runs them.
 
 | What | Result |
 | --- | --- |
-| Who had what on a bill | 83 of 85. Half within 0.5s, slowest 1.1s. The two misses only asked something needless: "no, it was for me and Rahul", and "naan maine do khaye, un dono ne ek ek" |
+| Who had what on a bill | 84 of 85. Half within 0.5s, slowest 2.3s. The miss: "sab kuch humne share kiya, main, Rahul, Tara aur Vikram" gave nobody anything and asked nothing. Not fixed yet |
 | An expense told without a bill | 37 of 37 |
-| Everything else said to Home: its kind, answers to "Shall I save it?", questions, paybacks, groups | 138 of 140, before the last change. That one was to the answers, and all 39 of those come out right after it |
+| Everything else said to Home: its kind, answers to "Shall I save it?", questions, paybacks, groups | 147 of 148. The miss: "मैंने Tara को wifi के 150 दे दिए" wasn't taken as a payback |
 | Whole conversations, through the API | All pass: 11 about a bill, and all of Home's |
 | A nickname gets "Did you mean Abhishek?" | 16 of 18 do. 1 of 18 other names gets one for nothing |
 | Bill sentences not seen before, on three real bills (2026-12-26) | 67 of 73 right the first time. The others are what we tuned on, so this is the more honest number |
