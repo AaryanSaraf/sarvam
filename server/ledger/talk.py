@@ -182,7 +182,9 @@ class Conversation:
 
     def _expense(self, text: str) -> HomeReply:
         """It becomes a split of its own, which asks for whatever is missing."""
-        draft = Draft(no_bill=True, group=self.where)
+        # Only its owner can add to a group, so in a friend's group this goes in none
+        group = self.where if self.where and self.book.is_mine(self.where) else None
+        draft = Draft(no_bill=True, group=group)
         last = {"last": splits.Talk(language=self.talk.language).model_dump(mode="json")}
         made = draft.model_dump(mode="json")
         split = Split(user_id=self.user.id, stage="split", draft=made, undo=[], talk=last)
@@ -310,7 +312,7 @@ class Conversation:
         self.talk.waiting = GroupWaiting(name=found.name, people=found.people)
         if not found.name:
             return self._reply("unclear", "What should the group be called?", text, asks=True)
-        if any(group.name.casefold() == found.name.casefold() for group in self.book.groups.values()):
+        if any(name.casefold() == found.name.casefold() for _, name, _ in self.around.groups):
             self.talk.waiting = None
             return self._reply("unclear", f"You already have a group called {found.name}.", text)
         if not found.people:

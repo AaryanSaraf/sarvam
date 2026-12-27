@@ -7,6 +7,7 @@ import pytest
 
 from tests.live import expenses, home
 from tests.test_ledger_api import flat, goa, ok, owes, told  # noqa: F401  (the trip and the flat on the canvas)
+from tests.test_sharing_api import connect, someone
 
 
 def scored(cases: list, work, every: float) -> list:
@@ -83,16 +84,54 @@ def test_what_is_missing_gets_asked(client):
     assert shares(more) == {"Me": 75_00, "Rahul": 75_00}
 
 
-@pytest.mark.parametrize("said,friends", [("haan wahi", ["Rahul"]), ("nahi, koi aur hai", ["Rahul", "Raul"])])
-def test_a_name_like_a_friends_is_asked_about_once(client, said, friends):
-    told(client, "Tea", 40_00, people=["Rahul"])
-    heard = say(client, "Raul and I had lunch for 500, I paid")
-    assert heard["split"]["talk"]["topic"] == "same" and "Rahul" in heard["reply"]
+def test_a_name_close_to_a_friends_stays_and_gets_a_hint(client):
+    told(client, "Tea", 40_00, people=["Rahul", "Abhishek"])
+    heard = say(client, "Raul, Abhi and I had lunch for 600, I paid")
+    assert heard["split"]["talk"]["topic"] == "done", heard["split"]["talk"]
+    split = heard["split"]
+    names = {person["id"]: person["name"] for person in split["draft"]["people"]}
+    path = f"/api/splits/{split['id']}"
+    hints = {
+        names[id_]: [one["name"] for one in found] for id_, found in ok(client.get(f"{path}/alike")).items()
+    }
+    assert hints == {"Raul": ["Rahul"], "Abhi": ["Abhishek"]}
+    ok(client.post(f"{path}/say", json={"text": "yes"}))
+    assert sorted(owes(client)) == ["Abhi", "Abhishek", "Rahul", "Raul"]
+
+
+@pytest.mark.parametrize("name", ["Raju", "Sonu", "Karan", "Abhi"])
+@pytest.mark.parametrize("said", ["{} aur main, chai 50, maine diye", "{} and I had tea for 50, I paid"])
+def test_somebody_new_is_never_lost_or_taken_for_a_friend(client, name, said):
+    told(client, "Tea", 40_00, people=["Rahul", "Abhishek", "Priya"])
+    heard = say(client, said.format(name))
+    assert shares(heard["split"]) == {"Me": 25_00, name: 25_00}
+
+
+@pytest.mark.parametrize("said,owing", [("Sharma wala", "Rahul Sharma"), ("koi aur hai", "Rahul")])
+def test_two_friends_with_one_name_are_asked_about(client, said, owing):
+    told(client, "Tea", 60_00, people=["Rahul Sharma", "Rahul Verma"])
+    was = owes(client)
+    heard = say(client, "Rahul and I had lunch for 500, I paid")
+    assert heard["split"]["talk"]["topic"] == "same" and "Verma" in heard["reply"]
     path = f"/api/splits/{heard['split']['id']}"
     answered = ok(client.post(f"{path}/say", json={"text": said}))
     assert answered["talk"]["topic"] == "done", answered["talk"]
     ok(client.post(f"{path}/say", json={"text": "yes"}))
-    assert sorted(owes(client)) == friends
+    assert owes(client) == was | {owing: was.get(owing, 0) + 250_00}
+
+
+def test_a_connected_friend_is_still_who_we_call_them(client):
+    ok(client.put("/api/me", json={"name": "Aaryan"}))
+    told(client, "Tea", 40_00, people=["Rahul", "Priya"])
+    friend = someone("rs_2004")
+    connect(client, "Rahul", friend)
+    heard = say(client, "cab 600, Rahul aur main, maine diye")
+    path = f"/api/splits/{heard['split']['id']}"
+    assert shares(heard["split"]) == {"Me": 300_00, "rs_2004": 300_00}
+    more = ok(client.post(f"{path}/say", json={"text": "nahi, Rahul ke 400 the"}))
+    assert shares(more) == {"Me": 200_00, "rs_2004": 400_00}, more["talk"]
+    asked = say(client, "Rahul owes me how much?")
+    assert (asked["kind"], asked["answer"]["friend"]["name"]) == ("answer", "rs_2004")
 
 
 def test_a_question_is_answered_and_a_payback_waits_for_a_yes(client, goa, flat):  # noqa: F811

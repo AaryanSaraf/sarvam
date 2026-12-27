@@ -170,7 +170,7 @@ class _Circle:
 def around(db: Session, user: User) -> Around:
     """For matching what someone says against. Only what's theirs, because that's all they can add to."""
     circle = _Circle(db, user)
-    names = {id_: friend.name for id_, friend in circle.friends.items()}
+    names = {id_: friend.called for id_, friend in circle.friends.items()}
     groups = tuple(
         (group.id, group.name, tuple(names[one] for one in circle.members[id_]))
         for id_, group in circle.groups.items()

@@ -125,10 +125,12 @@ def _group_named(chance: dict[str, float], groups: dict) -> str | None:
 
 def understand_question(turn: Turn, book: Book) -> Asked:
     state = {
-        "friends": [friend.name for friend in book.friends.values()],
+        "friends": [friend.called for friend in book.friends.values()],
         "groups": [group.name for group in book.groups.values()],
     } | turn.state()
-    asks = {f"friend {id_}": f"Is speaker_said about {friend.name}?" for id_, friend in book.friends.items()}
+    asks = {
+        f"friend {id_}": f"Is speaker_said about {friend.called}?" for id_, friend in book.friends.items()
+    }
     asks |= _asks_about_groups(book.groups)
     asks |= {
         f"on {kind}": f"Is speaker_said only about money spent on this: {what}?"
@@ -174,7 +176,7 @@ class Payback:
         """For the models."""
         if not self.by or not self.to:
             return "nothing"
-        names = {id_: friend.name for id_, friend in book.friends.items()} | {ME: "Me"}
+        names = {id_: friend.called for id_, friend in book.friends.items()} | {ME: "Me"}
         much = f"Rs {rupees(self.amount).strip('₹')}" if self.amount else "money"
         unknown = "" if self.amount or self.everything else ", how much isn't known"
         return f"{names[self.by]} gave {much} to {names[self.to]}{unknown}"
@@ -188,7 +190,7 @@ class _PaybackSaid(_Said):
 
 def hear_payback(turn: Turn, book: Book, around: Around, noted: Payback) -> Payback:
     """What was said this time, on top of what's `noted`."""
-    names = {id_: friend.name for id_, friend in book.friends.items()}
+    names = {id_: friend.called for id_, friend in book.friends.items()}
     asks = {f"to_me {id_}": f"Did {name} give money to the speaker?" for id_, name in names.items()}
     asks |= {f"by_me {id_}": f"Did the speaker give money to {name}?" for id_, name in names.items()}
     asks["all"] = "Does the speaker say that all of it was paid, or that everything is settled now?"

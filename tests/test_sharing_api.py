@@ -263,3 +263,33 @@ def test_the_page_an_invite_opens(me):
     page = me.get(f"/i/{invite(me, group=group['id'])}").text
     assert "<i>Flat" not in page and "&lt;i&gt;Flat" in page and "Tara" not in page
     assert me.get("/i/nothing").status_code == 404
+
+
+def test_the_summary_says_who_is_new(me, rahul):
+    told(me, "Cab", 600_00, people=["Rahul", "Tara"])
+    connect(me, "Rahul", rahul)
+    split = told(me, "Tea", 90_00, people=["Rahul", "Tara", "Vicky"], save=False)
+    names = {person["id"]: person["name"] for person in split["draft"]["people"]}
+    knows = {names[id_]: how for id_, how in split["knows"].items()}
+    assert knows == {"rahul_23": "connected", "Tara": "friend", "Vicky": "new"}
+    split = ok(me.post(f"/api/splits/{split['id']}/save", json={"version": split["version"]}))
+    assert "new" not in split["knows"].values()
+
+
+def test_picking_the_friend_from_the_hint_makes_it_them(me):
+    told(me, "Cab", 600_00, people=["Rahul Sharma"])
+    split = told(me, "Tea", 90_00, people=["Raul"], save=False)
+    split["draft"]["people"][1]["name"] = "Rahul Sharma"
+    split = ok(put(me, split, split["draft"]))
+    ok(me.post(f"/api/splits/{split['id']}/save", json={"version": split["version"]}))
+    assert balances(me) == {"Rahul Sharma": 345_00}
+
+
+def test_a_friends_group_can_be_reminded_and_paid_in_but_not_added_to(me, goa, rahul):  # noqa: F811
+    connect(me, "Rahul", rahul, group=goa["id"])
+    assert rahul.post("/api/splits", params={"group": goa["id"]}).status_code == 404
+    split = told(rahul, "Tea", 90_00, people=["Aaryan"], save=False)
+    split["draft"]["group"] = goa["id"]
+    assert put(rahul, split, split["draft"]).status_code == 404
+    link = {"friend": rows(rahul)["Aaryan"]["id"], "group": goa["id"]}
+    assert rahul.post("/api/links", json=link).status_code == 409  # no UPI ID yet, and nothing owed

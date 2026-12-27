@@ -3,6 +3,7 @@
 import io
 import logging
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, UploadFile, WebSocket
@@ -15,6 +16,8 @@ from sqlalchemy.orm import Session
 from server.db import Db, engine
 from server.guests import COOKIE, CurrentUser, find_user
 from server.ledger import people, saving, shared
+from server.ledger.alike import could_be
+from server.ledger.book import Book, FriendView
 from server.ledger.groups import find_group
 from server.listening import aloud, listen
 from server.models import Friend, GroupMember, Split, User
@@ -237,6 +240,23 @@ def undo(split_id: uuid.UUID, user: CurrentUser, db: Db) -> View:
         step_back(split, Talk(language=last_of(split).language))
         db.commit()
     return view(db, split)
+
+
+@router.get("/{split_id}/alike")
+def alike(split_id: uuid.UUID, user: CurrentUser, db: Db) -> dict[str, list[FriendView]]:
+    """For the hint "Did you mean Rahul S?": who the new people on it could be, by their id on the split."""
+    draft, friends = Draft.model_validate(find(db, user, split_id).draft), people.friends_of(db, user.id)
+    people.recognise(draft, friends)
+    seated = {person.friend for person in draft.people}
+    free = [friend for friend in friends if friend.id not in seated]
+    new = {person.id: person.name for person in draft.people if person.id != ME and not person.friend}
+    if not free or not new:
+        return {}
+    known = Book(db, user)
+    db.commit()  # gives the connection back while Prism thinks
+    with ThreadPoolExecutor(4) as pool:
+        found = dict(zip(new, pool.map(lambda name: could_be(free, name), new.values()), strict=True))
+    return {id_: [known.friend(str(one.id)) for one in close] for id_, close in found.items() if close}
 
 
 # --- Keeping it

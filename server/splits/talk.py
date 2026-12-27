@@ -96,11 +96,15 @@ class View(BaseModel):
     """ "changed" when it's different from what was saved, and that still counts."""
     by: str | None = None
     """The friend who added it, when it wasn't the guest. Then only that friend can change it."""
+    knows: dict[str, Literal["new", "friend", "connected"]] = {}
+    """How well the guest knows everyone else on it. Someone new becomes a friend when it's saved."""
 
 
 def view(db: Session, split: Split) -> View:
     draft, talk = Draft.model_validate(split.draft), last_of(split)
-    people.recognise(draft, people.friends_of(db, split.user_id))
+    friends = people.friends_of(db, split.user_id)
+    people.recognise(draft, friends)
+    there = {friend.id: "connected" if friend.account_id else "friend" for friend in friends}
     people.show_my_face(draft, db.get(User, split.user_id))
     sums = work_out(draft)
     group = db.get(Group, draft.group) if draft.group else None
@@ -117,6 +121,7 @@ def view(db: Session, split: Split) -> View:
         day=draft.day or in_india(split.created_at),
         group=group and GroupView.model_validate(group, from_attributes=True),
         saved=saving.how_saved(db, split, draft),
+        knows={one.id: there.get(one.friend, "new") for one in draft.people if one.id != ME},
     )
 
 
@@ -178,7 +183,8 @@ class _Moment:
     """The last thing asked was whether to save it."""
 
     def understood(self, db: Session, user: User, text: str) -> Understood:
-        before, turn = self.before, Turn(self.question.text, text, self.last.heard)
+        before, turn = self.before.model_copy(deep=True), Turn(self.question.text, text, self.last.heard)
+        people.recognise(before, self.friends, as_called=True)
         if before.no_bill:
             here = around(db, user)
             db.commit()
@@ -237,7 +243,7 @@ def hear(db: Session, user: User, split: Split, text: str) -> None:
     talk = last.model_copy(update=update)
     talk.has_asked(now.question)
     coming = replies.what_next(draft, work_out(draft), heard.changes.problems, talk.asked)
-    alike = None if heard.question or heard.undo else _sounds_like_a_friend(draft, now.friends, talk)
+    alike = None if heard.question or heard.undo else _two_friends_have_it(draft, now.friends, talk)
     if heard.question:
         talk.topic, talk.reply = "unclear", heard.question
     elif alike:
@@ -333,15 +339,16 @@ def _once(sentence: tuple, work: Callable[[], Understood]) -> Understood:
 # --- Is that someone we know?
 
 
-def _sounds_like_a_friend(draft: Draft, friends: Sequence[Friend], talk: Talk):
-    """The first new name that could be a friend's, with the friends it could be."""
+def _two_friends_have_it(draft: Draft, friends: Sequence[Friend], talk: Talk):
+    """The first new name that several friends share, with those friends. A name that's only close to a
+    friend's isn't asked about: it stays as it was said, and the app shows a hint."""
     seated = {person.friend for person in draft.people}
     for person in draft.people:
         if person.id == ME or person.friend or person.name in talk.asked_who_is:
             continue
-        alike = [friend for friend in people.sounding_like(friends, person.name) if friend.id not in seated]
-        if alike:
-            return person, alike[:3]
+        same = [friend for friend in people.with_name(friends, person.name) if friend.id not in seated]
+        if len(same) > 1:
+            return person, same[:3]
     return None
 
 

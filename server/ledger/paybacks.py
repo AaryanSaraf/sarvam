@@ -2,6 +2,7 @@
 
 import uuid
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -48,6 +49,8 @@ def parts(book: Book, by: str, to: str, amount: int, group: str | None = "all") 
 
 def pay(db: Session, user: User, book: Book, paid: list[Part]) -> uuid.UUID:
     batch = uuid.uuid4()
+    if any(one != ME and not book.friends[one].row for _, *both, _ in paid for one in both):
+        raise HTTPException(404, "There's no friend here.")
     for group, by, to, amount in paid:
         where = uuid.UUID(group) if group else None
         payment = Payment(user_id=user.id, batch=batch, group_id=where, amount=amount, day=today())

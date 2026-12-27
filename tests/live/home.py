@@ -27,7 +27,7 @@ AROUND = Around(
 )
 # The names in a ledger, which is all that hearing needs from one. Friends' names stand in for their ids
 LEDGER = SimpleNamespace(
-    friends={name: SimpleNamespace(name=name) for name in FRIENDS},
+    friends={name: SimpleNamespace(name=name, called=name) for name in FRIENDS},
     groups={"Goa": SimpleNamespace(name="Goa trip"), "Flat": SimpleNamespace(name="Flat 402")},
 )
 

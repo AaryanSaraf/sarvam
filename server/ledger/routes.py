@@ -187,7 +187,7 @@ class Paid(BaseModel):
 def add_payment(body: Paying, user: CurrentUser, db: Db) -> Paid:
     book = Book(db, user)
     for one in (body.by, body.to):
-        if one != ME and (one not in book.friends or not book.friends[one].row):
+        if one != ME and one not in book.friends:
             raise HTTPException(404, "There's no friend here.")
     if body.group and str(body.group) not in book.groups:
         raise HTTPException(404, "There's no group here.")
@@ -223,8 +223,12 @@ def make_link(body: LinkFor, request: Request, user: CurrentUser, db: Db) -> Lin
     friend = find_friend(db, user, body.friend)
     if not user.upi_id or not user.name:
         raise HTTPException(409, NO_UPI_ID)
-    group = find_group(db, user, body.group) if body.group else None
-    amount = owed_between(Book(db, user), str(friend.id), ME, str(group.id) if group else "all")
+    book, group = Book(db, user), None
+    if body.group:
+        if str(body.group) not in book.groups:
+            raise HTTPException(404, "There's no group here.")
+        group = book.groups[str(body.group)]
+    amount = owed_between(book, str(friend.id), ME, str(group.id) if group else "all")
     if amount <= 0:
         raise HTTPException(
             409, f"{friend.name} doesn't owe you anything{f' in {group.name}' if group else ''}."

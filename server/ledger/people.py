@@ -56,13 +56,18 @@ def someone(friend: Friend, name: str, mine: bool = True) -> Someone:
 
 
 def find(friends: Sequence[Friend], name: str) -> Friend | None:
-    """By their whole name, or their first name when only one friend has it. Both what the guest calls
-    them and the username they chose will do."""
+    """By their whole name, or their first name when only one friend has it."""
+    same = with_name(friends, name)
+    return same[0] if len(same) == 1 else None
+
+
+def with_name(friends: Sequence[Friend], name: str) -> list[Friend]:
+    """Who has this name: the one with exactly that, or everyone with it as a first name. Both what the
+    guest calls them and the username they chose will do."""
     name, names = _clean(name), shown(friends)
     known = [(friend, {_clean(friend.name), _clean(names[friend.id])}) for friend in friends]
     whole = [friend for friend, called in known if name in called]
-    first = [friend for friend, called in known if name in {one.split()[0] for one in called}]
-    return whole[0] if whole else first[0] if len(first) == 1 else None
+    return whole[:1] or [friend for friend, called in known if name in {one.split()[0] for one in called}]
 
 
 def sounding_like(friends: Iterable[Friend], name: str) -> list[Friend]:
@@ -71,9 +76,12 @@ def sounding_like(friends: Iterable[Friend], name: str) -> list[Friend]:
     return [friend for friend in friends if sound_alike(friend.name, name)]
 
 
-def recognise(draft: Draft, friends: Sequence[Friend]) -> None:
-    """Marks which people on a split are friends, and gives everyone a colour that stays theirs."""
-    here, names = {friend.id: friend for friend in friends}, shown(friends)
+def recognise(draft: Draft, friends: Sequence[Friend], as_called: bool = False) -> None:
+    """Marks which people on a split are friends, and gives everyone a colour that stays theirs.
+
+    `as_called` is for the models: with the names the guest says, not the usernames on screen."""
+    here = {friend.id: friend for friend in friends}
+    names = {friend.id: friend.name for friend in friends} if as_called else shown(friends)
     others = [person for person in draft.people if person.id != ME]
     taken = {person.friend for person in others if person.friend in here}
     for person in others:

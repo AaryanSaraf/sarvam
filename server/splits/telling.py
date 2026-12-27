@@ -96,7 +96,13 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         told, whole = read(heard.result())
         if not whole:
             changes.ask(MISSED)
-        told = check(told, draft, state, around)
+        checked, lost = check(told, draft, state, around)
+        if lost:
+            # It wrote Rahul for Raju, only because Rahul was on the list. So again, without the list
+            groups = tuple((name, ()) for name, _ in around.known.groups)
+            told, _ = read(ask_json(told_conversation(noted, Known((), groups), turn), max_tokens=400))
+            checked, _ = check(told, draft, state, around)
+        told = checked
         apply(changes, told, around)
         if told.what or not draft.items:
             kind, sure = picked["kind"]
@@ -160,9 +166,10 @@ _IS_IN_IT = (
 _ENOUGH = {"paid": 0.8, "missed": 0.8}
 
 
-def check(told: Told, draft: Draft, state: dict, around: Around) -> Told:
+def check(told: Told, draft: Draft, state: dict, around: Around) -> tuple[Told, bool]:
     """Leaves out what the speaker didn't say, and puts in the friends that 105B missed. What's still
-    missing after that gets asked."""
+    missing after that gets asked. Also whether somebody was lost: a friend it wrote who wasn't named, so
+    somebody else probably was."""
     named = [*told.people, *told.not_in, *([told.paid_by] if told.paid_by else [])]
     here = [person.name for person in draft.people if person.id != ME]
     names = {name.casefold(): name for name in (*named, *here, *around.friends)}
@@ -185,6 +192,7 @@ def check(told: Told, draft: Draft, state: dict, around: Around) -> Told:
     payer = max(range(len(names) + 1), key=lambda n: chance[f"paid {n}"])
     kept.paid_by = ["Me", *names][payer] if chance[f"paid {payer}"] >= _ENOUGH["paid"] else None
 
+    said, lost = state["speaker_said"], False
     heard = {name.casefold() for name in told.people}
     out = {name.casefold() for name in kept.not_in}
     kept.people = [name for name in told.people if name.casefold() in ("me", *_EVERYONE)]
@@ -193,21 +201,24 @@ def check(told: Told, draft: Draft, state: dict, around: Around) -> Told:
             in_it = max(chance[f"in {n}"], chance[f"in_too {n}"]) >= LIKELY
         else:
             in_it = chance[f"in {n}"] >= _ENOUGH["missed"] and name != kept.paid_by
-        if not in_it and name.casefold() in heard and name in around.friends:
-            # It wrote the friend for a name that only sounds like it. Then it's somebody new, or we ask
-            name = _as_said(name, state["speaker_said"])
-            in_it = bool(name)
+            in_it = in_it and _as_said(name, said) is None  # "Abhi" was heard, and that isn't Abhishek yet
+        if name.casefold() in heard and name in around.friends and name not in here:
+            as_said = _as_said(name, said)
+            name, in_it, lost = as_said or name, in_it or bool(as_said), lost or not (in_it or as_said)
         if in_it and name.casefold() not in out:
             kept.people.append(name)
-    return kept
+    return kept, lost
 
 
 def _as_said(name: str, said: str) -> str | None:
-    """ "Raul", when 105B wrote Rahul and that's nowhere in what they said."""
-    words = re.findall(r"[A-Za-z]{3,}", said)
-    if any(word.casefold() == name.casefold() for word in words):
+    """What they said, when 105B wrote a friend's name for it: "Raul" for Rahul, "Abhi" for Abhishek. It's
+    for the speaker to say that they're the same."""
+    words, first = re.findall(r"[A-Za-z]{3,}", said), name.split()[0].casefold()
+    if any(word.casefold() == first for word in words):
         return None
-    return next((word for word in words if sound_alike(word, name)), None)
+    return next(
+        (word for word in words if sound_alike(word, name) or first.startswith(word.casefold())), None
+    )
 
 
 def _questions_about(told: Told) -> dict[str, str]:
