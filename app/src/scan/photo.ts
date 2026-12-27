@@ -34,6 +34,7 @@ function checked(file: File): File {
 
 /** Bills from the last time the app was open don't stay on the phone. */
 export function forgetPhotos() {
+  photos.clear();
   for (const name of ["Camera", "ImageManipulator", "DocumentPicker"]) {
     try {
       const folder = new Directory(Paths.cache, name);

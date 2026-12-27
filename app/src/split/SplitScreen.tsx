@@ -372,6 +372,7 @@ function SeePhoto({ id }: { id: string }) {
 
 function Photo({ uri, onClose }: { uri: string; onClose: () => void }) {
   useBack(onClose);
+  useStatusBar("light");
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="The bill you scanned. Close it" onPress={onClose} style={styles.photo}>
       <Image source={{ uri }} resizeMode="contain" style={{ flex: 1 }} />
