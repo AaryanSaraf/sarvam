@@ -12,9 +12,9 @@ fi
 [ -f .env ] || echo "Note: no .env file. Copy .env.example to .env to use voice and scanning."
 [ -n "${TEST_DATABASE_URL:-}" ] || docker compose up -d --wait db >/dev/null 2>&1
 uv sync --quiet
-for part in app web; do
-  [ $part/node_modules/.package-lock.json -nt $part/package-lock.json ] || npm --prefix $part ci --silent --no-audit --no-fund
-done
+[ web/node_modules/.package-lock.json -nt web/package-lock.json ] || npm --prefix web ci --silent --no-audit --no-fund
+# Not when it's there already: replacing the packages breaks an Expo server that's running
+[ -d app/node_modules ] || npm --prefix app ci --silent --no-audit --no-fund
 
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
