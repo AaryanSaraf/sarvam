@@ -13,7 +13,7 @@ from typing import Literal
 
 from server.sarvam import SarvamProblem
 from server.sarvam.chat import ask
-from server.splits.draft import ME, Draft, Extra, Item
+from server.splits.draft import ME, UNNAMED, Draft, Extra, Item
 from server.splits.sums import Sums
 
 LANGUAGES = {
@@ -30,7 +30,9 @@ LANGUAGES = {
     "od-IN": "Odia",
 }
 
-Topic = Literal["unclear", "start", "over", "left", "paid", "payer", "done"]
+Topic = Literal[
+    "unclear", "same", "start", "amount", "people", "over", "left", "paid", "payer", "done", "saved"
+]
 
 
 @dataclass(frozen=True)
@@ -54,11 +56,20 @@ class Asked:
 
 
 START = Next("start", "Who was there, and who had what?")
+SAVED = Next("saved", "Saved.")
+WHAT_ELSE = Next("unclear", "OK. What should I change?")
+_OFFER = " Shall I save it?"
 
 
 def what_next(draft: Draft, sums: Sums, problems: list[str], asked: Asked) -> Next:
     if problems:
         return Next("unclear", " ".join(problems[:2]))
+    if draft.no_bill:
+        if not draft.items or not draft.items[0].amount:
+            named = draft.items and draft.items[0].name != UNNAMED
+            return Next("amount", f"How much was the {draft.items[0].name}?" if named else "How much was it?")
+        if len(draft.people) < 2:
+            return Next("people", "Who was it with?")
     names = {item.id: item for item in draft.items}
     for item in sums.items:
         if item.over:
@@ -71,7 +82,7 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked: Asked) -> Ne
     capped = ""
     for extra in sums.extras:
         if extra.too_much_for:
-            line, who = extras[extra.id], _and([called[person] for person in extra.too_much_for])
+            line, who = extras[extra.id], listed([called[person] for person in extra.too_much_for])
             too_much = f"The {size(line)} {line.kind} is more than {who} had to pay"
             about = f"{line.id} {size(line)} {' '.join(sorted(line.people))}"
             if about not in asked.too_much:
@@ -88,15 +99,28 @@ def what_next(draft: Draft, sums: Sums, problems: list[str], asked: Asked) -> Ne
         # "And 1 more thing" is no shorter than its name
         most = 4 if len(left) == 4 else 3
         named = left[:most] + ([f"{len(left) - most} more things"] if len(left) > most else [])
-        return Next("left", f"Who had {_and(named)}?", about=tuple(item.id for item in asking[:most]))
+        return Next("left", f"Who had {listed(named)}?", about=tuple(item.id for item in asking[:most]))
     who_paid_matters = draft.paid_by is None and len(draft.people) > 1
+    owed = draft.paid_by and any(person.amount for person in sums.people if person.id != draft.paid_by)
+    offer = _OFFER if owed else ""
+    if draft.no_bill:
+        if who_paid_matters:
+            return Next("payer", f"Who paid the {rupees(sums.total)}?")
+        return Next("done", f"{_each(sums, called)}.{capped}{offer}")
     told = draft.paid is not None or any(not extra.printed for extra in draft.extras)
     if not told and not asked.about_paying:
         ask = "Who paid, and was it" if who_paid_matters else "Was it" if draft.paid_by else "Did you pay"
         return Next("paid", f"{ask} the full {rupees(sums.total)}, or was there a discount, tip or cashback?")
     if who_paid_matters and not asked.who_paid:
         return Next("payer", f"Who paid the {rupees(sums.total)}?")
-    return Next("done", f"That's everything{_settled(draft, sums, called)}.{capped}")
+    return Next("done", f"That's everything{_settled(draft, sums, called)}.{capped}{offer}")
+
+
+def who_is(name: str, friends: list[str]) -> str:
+    """Someone new, who may be one of these."""
+    if len(friends) == 1 and friends[0] != name:
+        return f"Is {name} your friend {friends[0]}, or someone new?"
+    return f"Which {name} is it: {', '.join(friends)}, or someone new?"
 
 
 def _settled(draft: Draft, sums: Sums, called: dict[str, str]) -> str:
@@ -110,8 +134,23 @@ def _settled(draft: Draft, sums: Sums, called: dict[str, str]) -> str:
     if len(sums.people) > 6:
         return f", split between {len(sums.people)} people"
     others_first = sorted(sums.people, key=lambda person: person.id == ME)
-    owed = _and([f"{called[person.id]} {rupees(person.amount)}" for person in others_first])
-    return f". {owed[0].upper()}{owed[1:]}"
+    return ". " + _capital(
+        listed([f"{called[person.id]} {rupees(person.amount)}" for person in others_first])
+    )
+
+
+def _each(sums: Sums, called: dict[str, str]) -> str:
+    """ "₹210 each", or what each one's part comes to."""
+    parts = [person for person in sums.people if person.amount]
+    amounts = sorted(person.amount for person in parts)
+    if len(parts) > 1 and amounts[-1] - amounts[0] <= 1:  # the odd paisa goes to someone
+        return f"{rupees(amounts[0])} each"
+    others_first = sorted(parts, key=lambda person: person.id == ME)
+    return _capital(listed([f"{called[person.id]} {rupees(person.amount)}" for person in others_first]))
+
+
+def _capital(text: str) -> str:
+    return text[:1].upper() + text[1:]
 
 
 def _what_is_left(item: Item, left: Fraction) -> str:
@@ -128,7 +167,8 @@ def _amount(units: Fraction) -> str:
     return f"{float(units):.2f}".rstrip("0").rstrip(".")
 
 
-def _and(parts: list[str]) -> str:
+def listed(parts: list[str]) -> str:
+    """ "Rahul, Priya and Karan"."""
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 

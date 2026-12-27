@@ -1,0 +1,124 @@
+"""Friends: whoever a guest has split with, known by name.
+
+Someone new stays only a name on a split until it's saved. Then they become a friend, with the
+colour they already had on screen.
+"""
+
+import re
+import unicodedata
+import uuid
+from collections import Counter
+from collections.abc import Iterable, Sequence
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from server.models import Friend, User
+from server.splits.draft import ME, Draft, Person
+
+COLOURS = range(2, 9)  # 1 is the guest's own
+
+
+def friends_of(db: Session, user_id: uuid.UUID) -> list[Friend]:
+    return list(db.scalars(select(Friend).where(Friend.user_id == user_id).order_by(Friend.created_at)))
+
+
+def find(friends: Iterable[Friend], name: str) -> Friend | None:
+    """By their whole name, or their first name when only one friend has it."""
+    friends, name = list(friends), _clean(name)
+    whole = [friend for friend in friends if _clean(friend.name) == name]
+    first = [friend for friend in friends if _clean(friend.name).split()[0] == name]
+    return whole[0] if whole else first[0] if len(first) == 1 else None
+
+
+def sounding_like(friends: Iterable[Friend], name: str) -> list[Friend]:
+    """Friends who could be meant by a name that isn't quite theirs: "Raul" for Rahul, or the two people
+    called Rahul when only the first name was said."""
+    return [friend for friend in friends if sound_alike(friend.name, name)]
+
+
+def recognise(draft: Draft, friends: Sequence[Friend]) -> None:
+    """Marks which people on a split are friends, and gives everyone a colour that stays theirs."""
+    here = {friend.id: friend for friend in friends}
+    others = [person for person in draft.people if person.id != ME]
+    taken = {person.friend for person in others if person.friend in here}
+    for person in others:
+        friend = here.get(person.friend) if person.friend else None
+        if not friend:
+            friend = find([one for one in friends if one.id not in taken], person.name)
+        person.friend = friend.id if friend else None
+        if friend:
+            taken.add(friend.id)
+            person.name, person.colour, person.face = friend.name, friend.colour, friend.face
+    for person in draft.people:
+        if person.id == ME:
+            person.friend, person.colour = None, 1
+        elif not person.colour or person.colour == 1:
+            person.colour = free_colour(friends, others)
+
+
+def show_my_face(draft: Draft, user: User) -> None:
+    """The guest's portrait is kept with them and not on the split, so changing it changes it everywhere."""
+    for person in draft.people:
+        if person.id == ME:
+            person.face = user.face
+
+
+def free_colour(friends: Iterable[Friend], here: Iterable[Person] = ()) -> int:
+    """One that nobody in front of us has, and then the one that the fewest friends have."""
+    on_screen = Counter(person.colour for person in here)
+    in_all = Counter(friend.colour for friend in friends)
+    return min(COLOURS, key=lambda colour: (on_screen[colour], in_all[colour], colour))
+
+
+def become_friends(db: Session, user_id: uuid.UUID, draft: Draft) -> None:
+    """Makes a friend of everyone on the split who isn't one yet."""
+    recognise(draft, friends_of(db, user_id))
+    for person in draft.people:
+        if person.id != ME and not person.friend:
+            friend = Friend(user_id=user_id, name=person.name, colour=person.colour, face=person.face)
+            db.add(friend)
+            db.flush()
+            person.friend = friend.id
+
+
+def _clean(name: str) -> str:
+    return " ".join(name.split()).casefold()
+
+
+# Spellings of the same sound, as Indian names are written in Latin letters
+_SAME = [
+    ("ph", "f"), ("h", ""), ("ck", "k"), ("ee", "i"), ("oo", "u"), ("ou", "u"), ("ai", "e"), ("ei", "e"),
+    ("au", "o"), ("w", "v"), ("z", "j"), ("q", "k"), ("x", "ks"), ("y", "i"),
+]  # fmt: skip
+
+
+def _sound(name: str) -> str:
+    letters = unicodedata.normalize("NFKD", name.casefold())
+    letters = re.sub(r"[^a-z]", "", letters)
+    for one, other in _SAME:
+        letters = letters.replace(one, other)
+    return re.sub(r"(.)\1+", r"\1", letters)
+
+
+def sound_alike(one: str, other: str) -> bool:
+    """The same first name, give or take one vowel."""
+    (first, *rest), (second, *more) = _clean(one).split(), _clean(other).split()
+    a, b = _sound(first), _sound(second)
+    if not a or not b:  # not in Latin letters
+        return first == second
+    if rest and more and _sound(" ".join(rest)) != _sound(" ".join(more)):
+        return False  # Rahul Sharma isn't Rahul Verma
+    if a == b:
+        return True
+    without_vowels = [re.sub(r"[aeiou]", "", sound) for sound in (a, b)]
+    return min(len(a), len(b)) >= 3 and without_vowels[0] == without_vowels[1] and _one_apart(a, b)
+
+
+def _one_apart(a: str, b: str) -> bool:
+    if len(a) > len(b):
+        a, b = b, a
+    if len(b) - len(a) > 1:
+        return False
+    start = next((n for n, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), len(a))
+    return a[start + 1 :] == b[start + 1 :] if len(a) == len(b) else a[start:] == b[start + 1 :]

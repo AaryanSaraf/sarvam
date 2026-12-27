@@ -12,7 +12,8 @@ engine = create_engine(database_url(), pool_pre_ping=True, connect_args={"connec
 
 
 def get_session() -> Iterator[Session]:
-    with Session(engine) as session:
+    # What was read stays readable after a commit, which gives the connection back while the models think
+    with Session(engine, expire_on_commit=False) as session:
         yield session
 
 

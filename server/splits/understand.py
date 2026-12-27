@@ -12,7 +12,7 @@ probability. Sarvam-105B picks out names and numbers, one kind of thing at a tim
 """
 
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from itertools import combinations
@@ -92,7 +92,7 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
     with ThreadPoolExecutor(2) as pool:
         money = payer = None
         if max(topic["money"], topic["paid"]) >= LIKELY:
-            money = pool.submit(_extract, MONEY, base, turn)
+            money = start_money(pool, base, turn)
         # It scores 0.8 or more when they do, and 0.11 or less when they don't
         if topic["payer"] >= LIKELY:
             payer = pool.submit(_extract, PAYER, base, turn)
@@ -105,7 +105,7 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
             question = _note_who(changes, base, topic, turn, spoken or language)
             question = _without_ids(question, base)
         if money:
-            _note_money(changes, money.result(), topic, turn)
+            note_money(changes, money.result(), topic, turn)
         if payer:
             changes.add_payer(payer.result())
     return Understood(changes, spoken or language, question)
@@ -163,7 +163,11 @@ def _note_who(changes: Changes, base: Draft, topic: dict[str, float], turn: Turn
     return question
 
 
-def _note_money(changes: Changes, money: Reply, topic: dict[str, float], turn: Turn) -> None:
+def start_money(pool: ThreadPoolExecutor, draft: Draft, turn: Turn) -> Future[Reply]:
+    return pool.submit(_extract, MONEY, draft, turn)
+
+
+def note_money(changes: Changes, money: Reply, topic: dict[str, float], turn: Turn) -> None:
     before = changes.draft.model_copy(deep=True)
     for part in ("money", "paid"):
         if topic[part] < UNLIKELY:

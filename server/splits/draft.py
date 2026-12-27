@@ -1,5 +1,7 @@
 """What a split is made of. Money is whole paise, and shares of an item are exact fractions."""
 
+import uuid
+from datetime import date
 from fractions import Fraction
 from typing import Annotated, Literal, Self
 
@@ -12,6 +14,8 @@ MOST_MONEY = 10_00_00_000_00  # Rs 10 crore, so sums stay well inside a JavaScri
 
 # The person doing the talking. They can be renamed, but the id stays.
 ME = "me"
+# An expense, until they say what it was for
+UNNAMED = "Expense"
 
 Id = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]{1,12}$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -20,6 +24,7 @@ Units = Annotated[Fraction, Field(gt=0, le=9999)]
 
 ExtraKind = Literal["charge", "discount", "tip", "cashback"]
 Face = Literal["crop", "beard", "long", "curls", "bun"]
+Category = Literal["food", "groceries", "travel", "bike", "stay", "fuel", "bills", "shopping", "fun", "other"]
 
 
 class Part(BaseModel):
@@ -31,6 +36,10 @@ class Person(Part):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
     face: Face | None = None
     """The portrait picked for them. Never guessed, because a name doesn't say what someone looks like."""
+    colour: int | None = Field(default=None, ge=1, le=8)
+    """Theirs on every screen. 1 is the speaker's."""
+    friend: uuid.UUID | None = None
+    """The friend this is, once we know. New people become friends when the split is saved."""
 
 
 class Item(Part):
@@ -43,6 +52,9 @@ class Item(Part):
     """How many of the bill's units each person had. Sharing one plate between three is 1/3 each."""
     pieces: dict[Id, Units] = {}
     """Pieces of a plate, as they were said. `had` is worked out from them, again with every new count."""
+    fixed: dict[Id, Money] = {}
+    """What some people's parts come to, when that was said as an amount. Only without a bill. `had` is
+    worked out from these too, again when the total changes."""
 
     @property
     def split(self) -> tuple[dict[str, Fraction], dict[str, Fraction]]:
@@ -95,6 +107,12 @@ class Draft(Part):
     """What was handed over in the end, when that isn't the total."""
     paid_by: Id | None = None
     """Who paid the restaurant. None until somebody says."""
+    no_bill: bool = False
+    """Told instead of scanned: "cab, 630, me and Rahul". It's a bill with one line."""
+    category: Category = "other"
+    day: date | None = None
+    """When it was. None means the day the split was started."""
+    group: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def ids_make_sense(self) -> Self:
@@ -108,8 +126,9 @@ class Draft(Part):
         if self.paid_by and self.paid_by not in people:
             raise ValueError("Whoever paid isn't in the list of people")
         for item in self.items:
-            # The app doesn't know about pieces, so it leaves in those of someone it takes out
+            # The app doesn't know about these two, so it leaves in those of someone it takes out
             item.pieces = {who: count for who, count in item.pieces.items() if who in people}
+            item.fixed = {who: amount for who, amount in item.fixed.items() if who in people}
         return self
 
 

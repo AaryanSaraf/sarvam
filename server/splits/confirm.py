@@ -6,6 +6,7 @@ question about every change, and what the speaker didn't say goes back to how it
 """
 
 import re
+from typing import Literal
 
 from server.sarvam.decide import decide
 from server.splits.changes import paise
@@ -57,6 +58,25 @@ def amount_paid(turn: Turn, draft: Draft) -> str | None:
     )
     likeliest = max(chance, key=lambda n: chance[n])
     return said[int(likeliest)] if chance[likeliest] >= 0.5 else None
+
+
+Answer = Literal["yes", "no", "more"]
+
+
+def answer_to_offer(turn: Turn) -> Answer:
+    """What they said to "Shall I save it?". Anything besides a plain yes or no is a correction."""
+    chance, _ = decide(
+        turn.state(),
+        {
+            "yes": "Does the speaker agree to what they were asked, like 'haan', 'yes' or 'kar do'?",
+            "no": "Does the speaker refuse what they were asked, like 'nahi', 'no', 'not yet' or 'rehne do'?",
+            "more": "Besides agreeing or refusing, does speaker_said have a name, an amount, a dish, a day "
+            "or a correction in it?",
+        },
+    )
+    if chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
+        return "more"
+    return "yes" if chance["yes"] > chance["no"] else "no"
 
 
 def who_left(draft: Draft, names: list[str], turn: Turn) -> list[str]:

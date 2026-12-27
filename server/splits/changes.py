@@ -328,7 +328,7 @@ class Changes:
         elif taken and taken is not person:
             self.ask(f"There's already someone called {taken.name}.")
         else:
-            person.name = _short_name(new)
+            person.name, person.friend = _short_name(new), None  # so it may be another friend, or a new one
 
     def leave(self, name: str) -> None:
         person = self._find(name)

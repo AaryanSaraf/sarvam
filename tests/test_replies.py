@@ -1,3 +1,5 @@
+from fractions import Fraction
+
 import pytest
 
 from server.splits import replies
@@ -83,9 +85,9 @@ def test_nobody_has_to_know_who_paid():
 @pytest.mark.parametrize(
     "payer,dal,text",
     [
-        ("me", "p2", "That's everything. You paid, so ₹100 comes back to you."),
-        ("p2", "p2", "That's everything. Rahul paid, so you owe Rahul ₹200."),
-        # Nothing comes back when it was all yours
+        ("me", "p2", "That's everything. You paid, so ₹100 comes back to you. Shall I save it?"),
+        ("p2", "p2", "That's everything. Rahul paid, so you owe Rahul ₹200. Shall I save it?"),
+        # Nothing comes back when it was all yours, so there's nothing to save either
         ("me", "me", "That's everything. Rahul ₹0 and you ₹300."),
     ],
 )
@@ -143,3 +145,33 @@ def test_problems_come_first():
 )
 def test_amounts(paise, text):
     assert replies.rupees(paise) == text
+
+
+def told(amount=630_00, people=("Rahul", "Priya"), had=None, **fields):
+    """ "Cab, 630, me, Rahul and Priya": an expense without a bill."""
+    everyone = [Person(id="me", name="Me"), *(Person(id=f"p{n}", name=p) for n, p in enumerate(people, 2))]
+    had = had or {person.id: Fraction(1, len(everyone)) for person in everyone}
+    cab = Item(id="i1", name="Cab", quantity=1, amount=amount, had=had)
+    return Draft(no_bill=True, people=everyone, items=[cab], **fields)
+
+
+@pytest.mark.parametrize(
+    "draft,topic,text",
+    [
+        (Draft(no_bill=True), "amount", "How much was it?"),
+        (told(amount=0), "amount", "How much was the Cab?"),
+        (told(people=()), "people", "Who was it with?"),
+        (told(), "payer", "Who paid the ₹630?"),
+        (told(paid_by="me"), "done", "₹210 each. Shall I save it?"),
+        # Three don't go into 100, and one of them pays the paisa that's left
+        (told(amount=100_00, paid_by="me"), "done", "₹33.33 each. Shall I save it?"),
+        (
+            told(had={"p2": "1/2", "me": "1/4", "p3": "1/4"}, paid_by="me"),
+            "done",
+            "Rahul ₹315, Priya ₹157.50 and you ₹157.50. Shall I save it?",
+        ),
+        (told(had={"me": 1}, paid_by="me"), "done", "You ₹630."),
+    ],
+)
+def test_an_expense_without_a_bill_asks_for_what_is_missing(draft, topic, text):
+    assert (said(draft).topic, said(draft).text) == (topic, text)

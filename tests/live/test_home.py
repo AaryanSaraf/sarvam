@@ -1,0 +1,129 @@
+"""Home's mic against the real Sarvam: expenses told without a bill, questions, paying back and groups."""
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+from tests.live import expenses, home
+from tests.test_ledger_api import flat, goa, ok, owes, told  # noqa: F401  (the trip and the flat on the canvas)
+
+
+def scored(cases: list, work, every: float) -> list:
+    """Runs them side by side, no faster than Sarvam allows."""
+    with ThreadPoolExecutor(8) as pool:
+        running = []
+        for case in cases:
+            running.append(pool.submit(work, case))
+            time.sleep(every)
+        return [one.result() for one in running]
+
+
+def test_nine_in_ten_told_expenses_come_out_right():
+    results = scored(expenses.CASES, expenses.wrong, 1.05)
+    missed = [(case[0], faults) for case, (faults, _) in zip(expenses.CASES, results, strict=True) if faults]
+    for said, faults in missed:
+        print(f"{said[:90]}\n    " + "\n    ".join(faults))
+    print(f"Understood {len(results) - len(missed)} of {len(results)} told expenses")
+    assert len(missed) <= len(results) // 10
+
+
+def test_homes_mic_knows_what_it_is_told():
+    cases = [(name, work, case) for name, (work, some) in home.ALL.items() for case in some]
+    results = scored(cases, lambda one: one[1](*one[2]), 0.35)
+    missed = 0
+    for (name, _, case), got in zip(cases, results, strict=True):
+        if got != case[1]:
+            missed += 1
+            print(f"{name}: {case[0][:80]}\n    {got}, not {case[1]}")
+    print(f"Understood {len(cases) - missed} of {len(cases)} sentences on Home")
+    assert missed <= len(cases) // 20
+
+
+def say(client, text, group=None):
+    return ok(client.post("/api/home/say", json={"text": text} | ({"group": group} if group else {})))
+
+
+def shares(split):
+    names = {person["id"]: person["name"] for person in split["draft"]["people"]}
+    return {names[one["id"]]: one["amount"] for one in split["sums"]["people"]}
+
+
+def test_the_cab_on_the_canvas_is_told_put_right_and_saved(client, goa):  # noqa: F811
+    was = owes(client)
+    heard = say(client, "நேத்து ராத்திரி cab-க்கு நான் 630 ரூபாய் குடுத்தேன், Rahul-உம் Priya-வும் கூட வந்தாங்க")
+    split = heard["split"]
+    assert (heard["kind"], shares(split)) == ("split", {"Me": 210_00, "Rahul": 210_00, "Priya": 210_00})
+    assert (split["draft"]["items"][0]["name"], split["draft"]["category"]) == ("Cab", "travel")
+    assert "₹210" in heard["reply"] and split["talk"]["language"] == "ta-IN"
+    assert ok(client.get(f"/api/splits/{split['id']}"))["saved"] == "no" and owes(client) == was
+
+    path = f"/api/splits/{split['id']}"
+    ahead = ok(client.post(f"{path}/preview", json={"text": "இல்ல, Karan-உம் இருந்தான்"}))
+    fixed = ok(client.post(f"{path}/say", json={"text": "இல்ல, Karan-உம் இருந்தான்"}))
+    assert set(shares(fixed).values()) == {157_50} and len(shares(fixed)) == 4
+    assert ahead["draft"] == fixed["draft"], "what's kept is what was shown while they spoke"
+
+    saved = ok(client.post(f"{path}/say", json={"text": "ஆமா"}))
+    assert (saved["saved"], saved["talk"]["topic"]) == ("yes", "saved")
+    assert owes(client)["Karan"] == was["Karan"] + 157_50
+    assert say(client, "undo that")["kind"] == "undone"
+    assert owes(client) == was
+
+
+def test_what_is_missing_gets_asked(client):
+    heard = say(client, "auto के 120, Rahul के साथ")
+    assert heard["split"]["talk"]["topic"] == "payer" and heard["reply"].isascii() is False
+    path = f"/api/splits/{heard['split']['id']}"
+    done = ok(client.post(f"{path}/say", json={"text": "मैंने"}))
+    assert (done["draft"]["paid_by"], done["talk"]["topic"]) == ("me", "done")
+    no = ok(client.post(f"{path}/say", json={"text": "nahi"}))
+    assert (no["saved"], no["talk"]["topic"]) == ("no", "unclear")
+    more = ok(client.post(f"{path}/say", json={"text": "150 the"}))
+    assert shares(more) == {"Me": 75_00, "Rahul": 75_00}
+
+
+@pytest.mark.parametrize("said,friends", [("haan wahi", ["Rahul"]), ("nahi, koi aur hai", ["Rahul", "Raul"])])
+def test_a_name_like_a_friends_is_asked_about_once(client, said, friends):
+    told(client, "Tea", 40_00, people=["Rahul"])
+    heard = say(client, "Raul and I had lunch for 500, I paid")
+    assert heard["split"]["talk"]["topic"] == "same" and "Rahul" in heard["reply"]
+    path = f"/api/splits/{heard['split']['id']}"
+    answered = ok(client.post(f"{path}/say", json={"text": said}))
+    assert answered["talk"]["topic"] == "done", answered["talk"]
+    ok(client.post(f"{path}/say", json={"text": "yes"}))
+    assert sorted(owes(client)) == friends
+
+
+def test_a_question_is_answered_and_a_payback_waits_for_a_yes(client, goa, flat):  # noqa: F811
+    asked = say(client, "Goa में Rahul का कितना बाकी है?")
+    assert (asked["kind"], asked["answer"]["amount"], asked["asks"]) == ("answer", 2500_00, True)
+    assert "₹2,500" in asked["reply"] and len(asked["answer"]["lines"]) == 5
+    remind = say(client, "haan")
+    assert (remind["kind"], remind["remind"]["friend"]) == ("remind", asked["answer"]["friend"]["id"])
+
+    paid = say(client, "Rahul ने पूरे पैसे दे दिए")
+    assert (paid["kind"], paid["payback"]["amount"], paid["payback"]["left"]) == ("payback", 2500_00, 0)
+    assert owes(client)["Rahul"] == 2500_00
+    less = say(client, "nahi, 2000 diye the")
+    assert (less["payback"]["amount"], less["payback"]["left"]) == (2000_00, 500_00)
+    assert say(client, "haan")["kind"] == "saved" and owes(client)["Rahul"] == 500_00
+    assert client.post("/api/home/confirm").status_code == 409, "it's saved once"
+    ok(client.post("/api/home/undo"))
+    assert owes(client)["Rahul"] == 2500_00
+
+
+def test_a_group_is_made_by_saying_so(client, goa):  # noqa: F811
+    asked = say(client, "new group, Diwali party, Rahul और Tara")
+    assert (asked["kind"], asked["group"]["name"]) == ("group", "Diwali party")
+    assert [(one["name"], bool(one["friend"])) for one in asked["group"]["people"]] == [
+        ("Rahul", True),
+        ("Tara", False),
+    ]
+    assert len(ok(client.get("/api/home"))["groups"]) == 1
+    assert say(client, "haan")["kind"] == "saved"
+    here = ok(client.get("/api/home"))["groups"][0]
+    assert (here["name"], here["people"]) == ("Diwali party", 3)
+    # And what's told with a group on screen is for that group
+    petrol = say(client, "maine petrol ke 900 diye", group=here["id"])["split"]
+    assert petrol["group"]["name"] == "Diwali party" and set(shares(petrol).values()) == {300_00}

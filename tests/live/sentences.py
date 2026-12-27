@@ -88,6 +88,16 @@ CASES = [
         ),
     ),
     (
+        "पनीर सबने share किया, बिरयानी Rahul की थी, दाल मैंने और Priya ने आधी-आधी खाई, Karan भी था।",
+        table(),
+        START,
+        dict(
+            paneer="Me 1/4, Rahul 1/4, Priya 1/4, Karan 1/4",
+            biryani="Rahul 1",
+            dal="Me 1/2, Priya 1/2",
+        ),
+    ),
+    (
         "main aur sameer the bas. biryani uski thi, paneer mera. naan usne teen khaye maine ek. dal dono ne khayi par usne double khayi",
         table(),
         START,
