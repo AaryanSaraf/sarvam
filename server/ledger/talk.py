@@ -161,7 +161,7 @@ class Conversation:
             if answer == "yes" and self._is_ready(waiting):
                 return self.confirm(text)
             if answer == "no":
-                return self._reply("dropped", "OK, I've left that.", text)
+                return self._drop_it(text)
         heard = what_is_it(turn, self.around, last.language, self._noted(waiting))
         self.talk.language, self.talk.heard = heard.language, turn.said
         doing = waiting.kind if heard.doing == "same" else heard.doing
@@ -176,7 +176,9 @@ class Conversation:
             noted = waiting if isinstance(waiting, GroupWaiting) else GroupWaiting()
             return self._new_group(turn, noted, text)
         if doing == "undo":
-            return self.undo(text)
+            # "Cancel" is about what's on screen, and never about what was saved before that
+            is_offered = waiting and not isinstance(waiting, UnclearWaiting)
+            return self._drop_it(text) if is_offered else self.undo(text)
         self.talk.waiting = UnclearWaiting()
         return self._reply("unclear", UNCLEAR, text, asks=True)
 
@@ -209,12 +211,12 @@ class Conversation:
         self.talk.waiting = None
         book, group = self.book, asked.group or self.where
         if asked.unknown:
-            names = [friend.name for friend in book.friends.values()]
+            names = [friend.called for friend in book.friends.values()]
             who = f" You have {listed(names[:4])}." if names else ""
             return self._reply("unclear", f"I don't know who that is.{who}", text)
         if asked.about != "owed":
             answer = spent(book, group, asked.category, ME if asked.mine else asked.friend)
-            return self._reply("answer", f"{answer.title}: {rupees(answer.amount)}.", text, answer=answer)
+            return self._reply("answer", f"{_spoken(answer)}: {rupees(answer.amount)}.", text, answer=answer)
         if asked.friend:
             # A group they're not in together says nothing about the two of them
             here = group if group and (asked.group or book.balance(asked.friend, group)) else None
@@ -225,15 +227,11 @@ class Conversation:
     def _about_friend(self, friend: str, group: str | None, text: str) -> HomeReply:
         answer = about_friend(self.book, friend, group or "all")
         where = f" for {answer.group.name}" if answer.group else ""
-        name = answer.friend.name
-        reply = (
-            f"{answer.title}{where}."
-            if answer.way == "even"
-            else f"{answer.title} {rupees(answer.amount)}{where}."
-        )
+        amount = "" if answer.way == "even" else f" {rupees(answer.amount)}"
+        reply = f"{_spoken(answer)}{amount}{where}."
         if answer.can_remind:
             self.talk.waiting = RemindWaiting(friend=friend, group=group)
-            reply += f" Shall I remind {name}?"
+            reply += f" Shall I remind {answer.friend.called}?"
         return self._reply("answer", reply, text, asks=answer.can_remind, answer=answer)
 
     def _in_words(self, answer: Answer) -> str:
@@ -248,7 +246,7 @@ class Conversation:
             return "Nobody owes anybody anything."
         text = " and ".join(parts)
         most = (
-            f" Most of it is from {coming[0].name}, {rupees(coming[0].balance)}." if len(coming) > 1 else ""
+            f" Most of it is from {coming[0].called}, {rupees(coming[0].balance)}." if len(coming) > 1 else ""
         )
         return f"{text[0].upper()}{text[1:]}.{most}"
 
@@ -303,7 +301,7 @@ class Conversation:
         )
 
     def _name(self, who: str) -> str:
-        return "You" if who == ME else self.book.friends[who].name
+        return "You" if who == ME else self.book.friends[who].called
 
     # --- A new group
 
@@ -365,6 +363,10 @@ class Conversation:
             return self._reply("unclear", "There's nothing to undo.", text)
         return self._reply("undone", "That's undone.", text, saved=saved)
 
+    def _drop_it(self, text: str) -> HomeReply:
+        self.talk.waiting = None
+        return self._reply("dropped", "OK, I've left that.", text)
+
     def _take_back(self, saved: Saved) -> bool:
         """False when it's gone already."""
         self._lock()
@@ -385,8 +387,6 @@ class Conversation:
     # --- Keeping track
 
     def _reply(self, kind: str, reply: str, text: str, asks: bool = False, **shown) -> HomeReply:
-        if kind == "dropped":
-            self.talk.waiting = None
         self.talk.heard = self.talk.heard if isinstance(self.talk.waiting, UnclearWaiting) else text
         self.talk.reply = in_their_language(reply, self.talk.language)
         self._keep()
@@ -399,6 +399,13 @@ class Conversation:
     def _lock(self) -> None:
         """And reads what's been said since, if anything."""
         self.db.refresh(self.user, with_for_update=True)
+
+
+def _spoken(answer: Answer) -> str:
+    """The title, with the name the guest says and not the username on screen."""
+    if not answer.friend:
+        return answer.title
+    return answer.title.replace(answer.friend.name, answer.friend.called)
 
 
 # --- Over HTTP

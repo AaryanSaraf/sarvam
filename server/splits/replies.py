@@ -1,7 +1,7 @@
 """What to say back: the next thing we need to know, or who owes what.
 
 Our code decides what's missing and does it in plain English. Sarvam-105B only puts that
-sentence into the speaker's language, and is ignored if it changes a number.
+sentence into the speaker's language, and is ignored if it changes a number or who owes whom.
 """
 
 import re
@@ -13,6 +13,7 @@ from typing import Literal
 
 from server.sarvam import SarvamProblem
 from server.sarvam.chat import ask
+from server.sarvam.decide import decide
 from server.splits.draft import ME, UNNAMED, Draft, Extra, Item
 from server.splits.sums import Sums
 
@@ -191,9 +192,25 @@ def in_their_language(text: str, language: str) -> str:
         return text
     try:
         said = _translated(text, language)
+        is_right = bool(said) and _numbers(said) == _numbers(text) and not _is_swapped(text, said)
     except SarvamProblem:
         return text
-    return said if said and _numbers(said) == _numbers(text) else text
+    return said if is_right else text
+
+
+# What our own English lines say when it matters who gave money to whom
+_WHO_PAYS = re.compile(r"\b(owes?|paid|give|get back|coming to you)\b")
+
+
+@lru_cache(maxsize=500)
+def _is_swapped(text: str, said: str) -> bool:
+    """105B can turn "Rahul owes you" into "you owe Rahul". In ten languages that scored 0.75 or more here,
+    and a right line 0.25 or less."""
+    if not _WHO_PAYS.search(text):
+        return False
+    question = "Has the translation swapped who has to give the money and who gets it?"
+    chance, _ = decide({"english": text, "translation": said}, {"swapped": question})
+    return chance["swapped"] >= 0.5
 
 
 # One line each way, because a style is easier to copy than to describe
@@ -211,6 +228,20 @@ _LIKE_THIS = {
     "od-IN": "2 Masala Dosa ଆଉ Filter Coffee କିଏ ନେଇଥିଲା?",
 }
 
+_OWING = "Priya owes you ₹350. You owe Karan ₹90."
+_OWING_LIKE_THIS = {
+    "hi-IN": "Priya को आपको ₹350 देने हैं। आपको Karan को ₹90 देने हैं।",
+    "bn-IN": "Priya আপনাকে ₹350 দেবে। আপনাকে Karan-কে ₹90 দিতে হবে।",
+    "ta-IN": "Priya உங்களுக்கு ₹350 தரணும். நீங்க Karan-க்கு ₹90 தரணும்.",
+    "te-IN": "Priya మీకు ₹350 ఇవ్వాలి. మీరు Karan కి ₹90 ఇవ్వాలి.",
+    "kn-IN": "Priya ನಿಮಗೆ ₹350 ಕೊಡಬೇಕು. ನೀವು Karan ಗೆ ₹90 ಕೊಡಬೇಕು.",
+    "ml-IN": "Priya നിങ്ങൾക്ക് ₹350 തരണം. നിങ്ങൾ Karan-ന് ₹90 കൊടുക്കണം.",
+    "mr-IN": "Priya ने तुम्हाला ₹350 द्यायचे आहेत. तुम्ही Karan ला ₹90 द्यायचे आहेत.",
+    "gu-IN": "Priya એ તમને ₹350 આપવાના છે. તમારે Karan ને ₹90 આપવાના છે.",
+    "pa-IN": "Priya ਨੇ ਤੁਹਾਨੂੰ ₹350 ਦੇਣੇ ਹਨ। ਤੁਸੀਂ Karan ਨੂੰ ₹90 ਦੇਣੇ ਹਨ।",
+    "od-IN": "Priya ଆପଣଙ୍କୁ ₹350 ଦେବାର ଅଛି। ଆପଣ Karan କୁ ₹90 ଦେବାର ଅଛି।",
+}
+
 
 @lru_cache(maxsize=500)
 def _translated(text: str, language: str) -> str:
@@ -224,6 +255,8 @@ def _translated(text: str, language: str) -> str:
         {"role": "system", "content": rules},
         {"role": "user", "content": _LINE},
         {"role": "assistant", "content": _LIKE_THIS[language]},
+        {"role": "user", "content": _OWING},
+        {"role": "assistant", "content": _OWING_LIKE_THIS[language]},
         {"role": "user", "content": text},
     ]
     return " ".join(ask(messages, max_tokens=60 + 4 * len(text)).split()).strip('"')

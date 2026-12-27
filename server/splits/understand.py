@@ -20,7 +20,7 @@ from itertools import combinations
 from server.sarvam.chat import ask_json
 from server.sarvam.decide import decide
 from server.splits.changes import Changes
-from server.splits.confirm import amount_paid, confirm, who_left
+from server.splits.confirm import IS_UNDO, ONLY_UNDO, amount_paid, confirm, who_left
 from server.splits.draft import ME, Draft, Item, Person
 from server.splits.hearing import Reply
 from server.splits.prompts import BILL, MONEY, PAYER, WHO, Job, Turn, conversation
@@ -50,8 +50,7 @@ _TOPICS = {
     "who_is_meant": "Would someone who only hears speaker_said, and knows the people and the bill, be left "
     "wondering who or which dish a word like he, she, they, usne, unhone, that or wahi means?",
     "pieces": "Does speaker_said use a word for a piece or a slice, like piece, slice, pees or tukda?",
-    "undo": "Does the speaker want the last change taken back, like 'undo that' or 'pehle jaisa kar do', "
-    "without saying what it should be instead?",
+    "undo": ONLY_UNDO,
     "waiter_would_ask": "Would a careful waiter have to ask the speaker which dish or drink they mean?",
 }
 
@@ -76,7 +75,10 @@ def understand(draft: Draft, turn: Turn, language: str) -> Understood:
     changes = Changes(draft)
     topic, spoken = _route(draft, replace(turn, earlier=""))
     # "Remove the discount" also sounds like taking something back, but it's about money
-    if topic["undo"] >= 0.7 and max(topic["money"], topic["paid"], topic["payer"], topic["bill"]) < LIKELY:
+    if (
+        topic["undo"] >= IS_UNDO
+        and max(topic["money"], topic["paid"], topic["payer"], topic["bill"]) < LIKELY
+    ):
         return Understood(changes, spoken or language, "", undo=True)
     # Only when it's needed, because Sarvam-105B gets numbers wrong with more to read. "I had two and
     # those two had one each" points back too, but only within the sentence.

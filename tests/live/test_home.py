@@ -152,6 +152,17 @@ def test_a_question_is_answered_and_a_payback_waits_for_a_yes(client, goa, flat)
     assert owes(client)["Rahul"] == 2500_00
 
 
+@pytest.mark.parametrize("said", ["cancel", "mat karo", "undo that", "scrap that", "रहने दो", "வேண்டாம்"])
+def test_refusing_an_offer_leaves_what_was_saved_before(client, goa, said):  # noqa: F811
+    say(client, "Rahul ne 500 wapas diye")
+    assert say(client, "haan")["kind"] == "saved"
+    was = owes(client)
+    assert say(client, "Karan paid me back 200")["kind"] == "payback"
+    assert say(client, said)["kind"] == "dropped"
+    assert owes(client) == was
+    assert client.post("/api/home/confirm").status_code == 409, "nothing is waiting any more"
+
+
 def test_a_group_is_made_by_saying_so(client, goa):  # noqa: F811
     asked = say(client, "new group, Diwali party, Rahul और Tara")
     assert (asked["kind"], asked["group"]["name"]) == ("group", "Diwali party")
@@ -169,7 +180,16 @@ def test_a_group_is_made_by_saying_so(client, goa):  # noqa: F811
 
 
 @pytest.mark.parametrize(
-    "said", ["pehle jaisa kar do", "पहले जैसा कर दो", "முன்னாடி இருந்த மாதிரி மாத்து", "আগের মতো করে দাও", "undo that"]
+    "said",
+    [
+        "pehle jaisa kar do",
+        "पहले जैसा कर दो",
+        "முன்னாடி இருந்த மாதிரி மாத்து",
+        "আগের মতো করে দাও",
+        "ముందు లాగే చెయ్యి",
+        "मागचं परत कर",
+        "undo that",
+    ],
 )
 def test_a_told_expense_can_be_taken_back(client, goa, said):  # noqa: F811
     split = say(client, "auto 90, maine diye, Rahul ke saath")["split"]
@@ -187,6 +207,9 @@ def test_a_correction_is_not_an_undo(client, goa, said):  # noqa: F811
     split = say(client, "நேத்து cab-க்கு நான் 630 ரூபாய் குடுத்தேன், Rahul-உம் Priya-வும் கூட வந்தாங்க")["split"]
     after = ok(client.post(f"/api/splits/{split['id']}/say", json={"text": said}))
     assert (after["sums"]["total"], set(shares(after))) == (630_00, {"Me", "Rahul", "Priya", "Karan"})
+    # Saying it again, to be sure, doesn't take it back
+    again = ok(client.post(f"/api/splits/{split['id']}/say", json={"text": said}))
+    assert shares(again) == shares(after)
 
 
 @pytest.mark.parametrize(

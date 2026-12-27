@@ -116,7 +116,7 @@ def view(db: Session, split: Split) -> View:
         draft=draft,
         sums=sums,
         talk=talk,
-        next=replies.what_next(draft, sums, [], talk.asked),
+        next=replies.what_next(people.as_called(draft, friends), sums, [], talk.asked),
         can_undo=bool(split.undo),
         day=draft.day or in_india(split.created_at),
         group=group and GroupView.model_validate(group, from_attributes=True),
@@ -205,7 +205,7 @@ def _moment(db: Session, user: User, split: Split) -> _Moment:
     if last.reply:
         question = replies.Next(last.topic or "unclear", last.reply)
     else:  # after a change by hand, it's on the screen instead
-        question = replies.what_next(before, work_out(before), [], last.asked)
+        question = replies.what_next(people.as_called(before, friends), work_out(before), [], last.asked)
     can_save = question.topic == "done" and saving.not_yet(before) is None
     moment = _Moment(split.id, split.version, before, older, last, question, friends, can_save)
     db.commit()  # gives the connection back while the models think
@@ -242,7 +242,8 @@ def hear(db: Session, user: User, split: Split, text: str) -> None:
     update = {"heard": text, "language": heard.language, "changed": changed, "same": None}
     talk = last.model_copy(update=update)
     talk.has_asked(now.question)
-    coming = replies.what_next(draft, work_out(draft), heard.changes.problems, talk.asked)
+    spoken_of = people.as_called(draft, now.friends)
+    coming = replies.what_next(spoken_of, work_out(draft), heard.changes.problems, talk.asked)
     alike = None if heard.question or heard.undo else _two_friends_have_it(draft, now.friends, talk)
     if heard.question:
         talk.topic, talk.reply = "unclear", heard.question

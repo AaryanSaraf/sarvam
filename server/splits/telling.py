@@ -18,6 +18,7 @@ from server.ledger.people import sound_alike
 from server.sarvam.chat import ask_json
 from server.sarvam.decide import decide_several
 from server.splits.changes import MISSED, Changes, paise
+from server.splits.confirm import IS_UNDO, ONLY_UNDO
 from server.splits.draft import ME, MOST_MONEY, UNNAMED, Draft, Item
 from server.splits.hearing import Reply, _Said
 from server.splits.prompts import Known, Turn, called, told_conversation
@@ -41,8 +42,7 @@ _KIND = "What was the money in speaker_said or noted_before spent on?"
 _LANGUAGE = "Which language is speaker_said in? Ignore names of people and things."
 _TOPICS = {
     "money": "Does speaker_said mention a discount, coupon, offer, cashback or tip?",
-    "undo": "Does the speaker want the last change taken back, like 'undo that' or 'pehle jaisa kar do', "
-    "without saying what it should be instead?",
+    "undo": ONLY_UNDO,
 }
 
 
@@ -97,8 +97,7 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
             changes.ask(MISSED)
         told = check(spelt_like_friends(told, turn.said, around), draft, state, around)
         apply(changes, told, around)
-        # "No, Karan was there too" can score 0.7 as well, but it changes something
-        if topic["undo"] >= (LIKELY if _same(changes.draft, draft) else 0.8):
+        if topic["undo"] >= IS_UNDO:
             return Understood(Changes(draft), spoken, "", undo=True)
         if told.what or not draft.items:
             kind, sure = picked["kind"]
@@ -106,11 +105,6 @@ def tell(draft: Draft, turn: Turn, language: str, around: Around) -> Understood:
         if money:
             note_money(changes, money.result(), {**topic, "paid": 0.0, "bill": 0.0}, turn)
     return Understood(changes, spoken, "")
-
-
-def _same(one: Draft, other: Draft) -> bool:
-    """105B can write down the day again, even when it's only the one we told it."""
-    return one.model_dump(exclude={"day"}) == other.model_dump(exclude={"day"})
 
 
 def describe(draft: Draft, around: Around) -> str:

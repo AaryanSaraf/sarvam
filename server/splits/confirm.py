@@ -60,6 +60,14 @@ def amount_paid(turn: Turn, draft: Draft) -> str | None:
     return said[int(likeliest)] if chance[likeliest] >= 0.5 else None
 
 
+ONLY_UNDO = (
+    "Is speaker_said only asking to undo, like 'undo that', 'pehle jaisa kar do' or 'change it back to how "
+    "it was', with no name, amount or day in it?"
+)
+# In seven languages, asking for it scored 0.42 or more. Corrections like "no, Karan was there too" got 0.08
+# at most, and refusals like "forget it" 0.37
+IS_UNDO = 0.4
+
 Answer = Literal["yes", "no", "more"]
 
 
@@ -68,20 +76,20 @@ def answer_to_offer(turn: Turn) -> Answer:
     chance, _ = decide(
         turn.state(),
         {
-            "yes": "Does the speaker agree to what they were asked, like 'haan', 'yes' or 'kar do'?",
+            "yes": "Does the speaker agree to what they were asked, like 'haan', 'yes' or 'kar do'? Asking "
+            "for things to go back to how they were isn't agreeing.",
             "no": "Does the speaker refuse what they were asked, like 'nahi', 'no', 'not yet' or 'rehne do'?",
             "more": "Besides agreeing or refusing, does speaker_said have a name, an amount, a dish, a day "
             "or a correction in it?",
-            "undo": "Does the speaker want the last change taken back, like 'undo that' or 'pehle jaisa "
-            "kar do'?",
+            "undo": f"{ONLY_UNDO} Refusing, like 'mat karo', 'cancel' or 'forget it', isn't asking to undo.",
         },
     )
-    # "Pehle jaisa kar do" sounds like a yes, up to 0.89, and must never save. "No wait" is only a no
-    is_yes = chance["yes"] > chance["no"]
-    is_undo = chance["undo"] >= (0.4 if is_yes else 0.8)
-    if is_undo or chance["more"] >= 0.5 or max(chance["yes"], chance["no"]) < 0.5:
+    if chance["undo"] >= IS_UNDO or chance["more"] >= 0.5:
         return "more"
-    return "yes" if is_yes else "no"
+    # Only a clear yes saves. Those scored 0.82 or more, while "থাক", which is "let it be", got up to 0.66
+    if chance["yes"] >= 0.7 and chance["yes"] > chance["no"]:
+        return "yes"
+    return "no" if chance["no"] >= 0.5 else "more"
 
 
 def who_left(draft: Draft, names: list[str], turn: Turn) -> list[str]:

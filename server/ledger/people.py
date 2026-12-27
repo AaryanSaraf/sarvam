@@ -100,6 +100,13 @@ def recognise(draft: Draft, friends: Sequence[Friend], as_called: bool = False) 
             person.colour = free_colour(friends, others)
 
 
+def as_called(draft: Draft, friends: Sequence[Friend]) -> Draft:
+    """For PaiSay's replies: with the names the guest says, which sound better than usernames."""
+    draft = draft.model_copy(deep=True)
+    recognise(draft, friends, as_called=True)
+    return draft
+
+
 def show_my_face(draft: Draft, user: User) -> None:
     """The guest's portrait is kept with them and not on the split, so changing it changes it everywhere."""
     for person in draft.people:
