@@ -12,16 +12,20 @@ fi
 [ -f .env ] || echo "Note: no .env file. Copy .env.example to .env to use voice and scanning."
 [ -n "${TEST_DATABASE_URL:-}" ] || docker compose up -d --wait db >/dev/null 2>&1
 uv sync --quiet
-[ web/node_modules/.package-lock.json -nt web/package-lock.json ] || npm --prefix web ci --silent --no-audit --no-fund
+for part in app web; do
+  [ $part/node_modules/.package-lock.json -nt $part/package-lock.json ] || npm --prefix $part ci --silent --no-audit --no-fund
+done
 
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-names=("server tests" "lint" "format" "web tests" "web build")
+names=("server tests" "lint" "format" "app tests" "app types" "web tests" "web build")
 commands=(
   "uv run pytest -q --ignore tests/live"
   "uv run ruff check ."
   "uv run ruff format --check ."
+  "npm --prefix app test"
+  "npm --prefix app run typecheck"
   "npm --prefix web test"
   "npm --prefix web run build"
 )

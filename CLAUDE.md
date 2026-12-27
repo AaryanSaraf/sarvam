@@ -62,6 +62,8 @@ Before writing code:
 ./init.sh live                 # that, plus the live Sarvam tests: about 2 minutes and Rs 6
 uv run pytest --ignore tests/live   # server tests
 uv run ruff check .            # lint
+npm --prefix app test          # app tests
+npm --prefix app run typecheck # the app's types
 npm --prefix web test          # web tests
 npm --prefix web run build     # type-check and build
 docker compose up --build      # the real container, on port 8000
